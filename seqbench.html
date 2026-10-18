@@ -1,0 +1,3047 @@
+<title>シーケンスベンチ</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  :root{
+    --bg:#14181D; --surface:#1D232B; --surface-2:#262E38; --surface-3:#2E3742;
+    --border:#333D49; --border-strong:#4A5561;
+    --text:#E8EDF2; --text-dim:#8B97A6; --text-faint:#5C6773;
+    --accent:#F0A93A; --accent-text:#1A1400; --danger:#E2705C;
+    --move:#4FC3E0; --handshake:#52D68A; --branch:#E2705C; --wait:#8B97A6; --subroutine:#B98CE0; --calc:#7C93F0; --label:#D9B54A; --jump:#E06BB0; --loop:#3FC9A8; --special:#F0954A; --multitask:#6FA8DC; --raw:#9A93C9; --instruction:#5FC2A0;
+  }
+  @media (prefers-color-scheme: light){
+    :root:not([data-theme="dark"]){
+      --bg:#F1F3F5; --surface:#FFFFFF; --surface-2:#F7F8FA; --surface-3:#EDEFF2;
+      --border:#D8DEE4; --border-strong:#C3CBD3;
+      --text:#1B2229; --text-dim:#5B6672; --text-faint:#8993A0;
+      --accent:#C97A1B; --accent-text:#FFFFFF; --danger:#C1503C;
+      --move:#1B84A3; --handshake:#1E9A6D; --branch:#C1503C; --wait:#5B6672; --subroutine:#8657B8; --calc:#3E58C9; --label:#8A6A1E; --jump:#B23E86; --loop:#0D8F73; --special:#A8630F; --multitask:#2E6DA4; --raw:#6A61A8; --instruction:#238A6C;
+    }
+  }
+  :root[data-theme="light"]{
+    --bg:#F1F3F5; --surface:#FFFFFF; --surface-2:#F7F8FA; --surface-3:#EDEFF2;
+    --border:#D8DEE4; --border-strong:#C3CBD3;
+    --text:#1B2229; --text-dim:#5B6672; --text-faint:#8993A0;
+    --accent:#C97A1B; --accent-text:#FFFFFF; --danger:#C1503C;
+    --move:#1B84A3; --handshake:#1E9A6D; --branch:#C1503C; --wait:#5B6672; --subroutine:#8657B8; --calc:#3E58C9; --label:#8A6A1E; --jump:#B23E86; --loop:#0D8F73; --special:#A8630F; --multitask:#2E6DA4; --raw:#6A61A8; --instruction:#238A6C;
+  }
+  :root[data-theme="dark"]{
+    --bg:#14181D; --surface:#1D232B; --surface-2:#262E38; --surface-3:#2E3742;
+    --border:#333D49; --border-strong:#4A5561;
+    --text:#E8EDF2; --text-dim:#8B97A6; --text-faint:#5C6773;
+    --accent:#F0A93A; --accent-text:#1A1400; --danger:#E2705C;
+    --move:#4FC3E0; --handshake:#52D68A; --branch:#E2705C; --wait:#8B97A6; --subroutine:#B98CE0; --calc:#7C93F0; --label:#D9B54A; --jump:#E06BB0; --loop:#3FC9A8; --special:#F0954A; --multitask:#6FA8DC; --raw:#9A93C9; --instruction:#5FC2A0;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:'IBM Plex Sans', -apple-system, 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
+    font-size:13.5px; line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  .mono{ font-family:'IBM Plex Mono','SFMono-Regular',Consolas,monospace; }
+
+  .app{ display:flex; flex-direction:column; min-height:100vh; }
+
+  /* header */
+  .header{
+    display:flex; align-items:center; gap:12px;
+    padding:11px 20px; border-bottom:1px solid var(--border);
+    background:var(--surface); flex:none; flex-wrap:wrap;
+  }
+  .logo-mark{
+    width:26px;height:26px;border-radius:7px;flex:none;
+    background:linear-gradient(135deg, var(--move), var(--subroutine));
+  }
+  .logo-word{ font-weight:700; font-size:15px; letter-spacing:-0.01em; white-space:nowrap; }
+  .crumb-sep{ color:var(--text-faint); }
+  .program-name-input{
+    font:inherit; font-weight:600; font-size:14.5px; color:var(--text);
+    background:transparent; border:1px solid transparent; border-radius:6px;
+    padding:5px 9px; min-width:100px; max-width:280px;
+  }
+  .program-name-input:hover{ border-color:var(--border); background:var(--surface-2); }
+  .program-name-input:focus{ outline:none; border-color:var(--accent); background:var(--surface-2); }
+  .header-spacer{ flex:1; }
+  .save-status{ font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--text-faint); white-space:nowrap; }
+  .io-status{ font-size:11.5px; color:var(--text-dim); white-space:nowrap; }
+  .io-status.is-error{ color:var(--danger); }
+  .ghost-btn{
+    font:inherit; font-size:12.5px; font-weight:500; color:var(--text-dim);
+    background:var(--surface-2); border:1px solid var(--border); border-radius:7px;
+    padding:6px 11px; cursor:pointer; white-space:nowrap;
+  }
+  .ghost-btn:hover{ color:var(--text); border-color:var(--border-strong); }
+  .ribbon-btn-primary{ background:var(--accent); color:var(--accent-text); border-color:var(--accent); font-weight:600; }
+  .ribbon-btn-primary:hover{ color:var(--accent-text); filter:brightness(1.06); }
+
+  /* ribbon (Excel-style tabbed toolbar): a row of tab labels above a row of
+     grouped controls, one group of controls visible at a time. Existing
+     control ids/behavior are untouched — this only relocates markup that
+     used to sit directly in .header, so no other JS needed besides the
+     tab-switch handler. */
+  .ribbon{ background:var(--surface); border-bottom:1px solid var(--border); flex:none; }
+  .ribbon-tabs{ display:flex; gap:2px; padding:0 20px; }
+  .ribbon-tab{
+    font:inherit; font-size:12.5px; font-weight:600; color:var(--text-faint);
+    background:transparent; border:none; border-bottom:2px solid transparent;
+    padding:8px 12px 7px; cursor:pointer;
+  }
+  .ribbon-tab:hover{ color:var(--text); }
+  .ribbon-tab.is-active{ color:var(--accent); border-bottom-color:var(--accent); }
+  .ribbon-panels{ border-top:1px solid var(--border); padding:9px 20px 11px; }
+  .ribbon-panel{ display:none; align-items:flex-end; gap:18px; flex-wrap:wrap; }
+  .ribbon-panel.is-active{ display:flex; }
+  .ribbon-group{ display:flex; flex-direction:column; gap:5px; align-items:flex-start; }
+  .ribbon-group-row{ display:flex; align-items:center; gap:6px; }
+  .ribbon-group-label{
+    font-size:10px; font-weight:600; letter-spacing:0.04em; color:var(--text-faint); text-transform:uppercase;
+  }
+  .ribbon-sep{ width:1px; align-self:stretch; background:var(--border); margin:0 2px; }
+
+  .program-tabs{
+    display:flex; align-items:flex-end; gap:2px; padding:8px 20px 0;
+    background:var(--surface); border-bottom:1px solid var(--border); overflow-x:auto; flex:none;
+  }
+  .program-tab{
+    display:flex; align-items:center; gap:7px; font:inherit; font-size:12.5px; font-weight:500;
+    color:var(--text-faint); background:var(--surface-2); border:1px solid var(--border); border-bottom:none;
+    border-radius:8px 8px 0 0; padding:7px 8px 7px 12px; cursor:pointer; white-space:nowrap;
+    max-width:200px; margin-bottom:-1px; flex:none;
+  }
+  .program-tab:hover{ color:var(--text); }
+  .program-tab.is-active{ color:var(--text); background:var(--bg); border-color:var(--border-strong); }
+  .program-tab-name{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .program-tab-close{
+    flex:none; width:16px;height:16px; border-radius:4px; display:flex;align-items:center;justify-content:center;
+    color:var(--text-faint); font-size:10px;
+  }
+  .program-tab-close:hover{ background:var(--surface-3); color:var(--text); }
+  .program-tab-add{
+    flex:none; font:inherit; font-size:15px; line-height:1; color:var(--text-faint); background:transparent;
+    border:none; cursor:pointer; padding:8px 12px; margin-bottom:-1px;
+  }
+  .program-tab-add:hover{ color:var(--accent); }
+  .vendor-select{
+    font:inherit; font-size:12.5px; font-weight:600; color:var(--text);
+    background:var(--surface-2); border:1px solid var(--border); border-radius:7px;
+    padding:6px 8px; cursor:pointer; max-width:160px;
+  }
+  .icon-btn-outline{
+    flex:none; width:30px;height:30px; border-radius:7px; border:1px solid var(--border);
+    background:var(--surface-2); color:var(--text-dim); cursor:pointer; font-size:14px;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .icon-btn-outline:hover{ color:var(--text); border-color:var(--border-strong); }
+  .apps-select-btn{
+    font:inherit; font-size:12.5px; font-weight:600; color:var(--text);
+    background:var(--surface-2); border:1px solid var(--border); border-radius:7px;
+    padding:6px 10px; cursor:pointer; max-width:220px; display:flex; align-items:center; gap:4px;
+  }
+  .apps-select-btn span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .apps-select-btn:hover{ border-color:var(--border-strong); }
+  .apps-popover{
+    position:fixed; z-index:50; background:var(--surface); border:1px solid var(--border-strong);
+    border-radius:9px; box-shadow:0 10px 30px rgba(0,0,0,0.35); padding:6px; display:none; min-width:190px;
+  }
+  .apps-popover.open{ display:block; }
+  .apps-popover-item{
+    display:flex; align-items:center; gap:8px; padding:7px 8px; border-radius:7px; cursor:pointer;
+    font-size:12.5px; color:var(--text);
+  }
+  .apps-popover-item:hover{ background:var(--surface-2); }
+  .apps-popover-empty{ padding:8px; font-size:12px; color:var(--text-faint); }
+  .apps-popover-footer{ margin-top:4px; padding-top:6px; border-top:1px solid var(--border); }
+  .apps-popover-footer .ghost-btn{ width:100%; }
+
+  /* vendor settings modal */
+  .modal-backdrop{ position:fixed; inset:0; background:rgba(10,12,15,0.5); z-index:60; display:none; }
+  .modal-backdrop.open{ display:block; }
+  .vendor-modal{
+    position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); z-index:61;
+    width:min(640px,92vw); max-height:85vh; background:var(--surface); border:1px solid var(--border-strong);
+    border-radius:12px; box-shadow:0 24px 70px rgba(0,0,0,0.4); display:none; flex-direction:column;
+  }
+  .vendor-modal.open{ display:flex; }
+  .vendor-modal-header{ display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid var(--border); flex:none; }
+  .vendor-modal-header h2{ font-size:14.5px; font-weight:700; margin:0; }
+  .vendor-modal-body{ padding:14px 18px; overflow-y:auto; display:flex; flex-direction:column; gap:14px; }
+  .vendor-modal-footer{ padding:12px 18px; border-top:1px solid var(--border); flex:none; }
+  .vendor-card{ border:1px solid var(--border); border-radius:10px; padding:12px; background:var(--surface-2); }
+  .vendor-card-head{ display:flex; gap:8px; align-items:center; margin-bottom:10px; }
+  .vendor-name-input{
+    flex:1; font:inherit; font-weight:700; font-size:13.5px; color:var(--text);
+    background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:6px 9px;
+  }
+  .vendor-name-input:focus{ outline:none; border-color:var(--accent); }
+  .vendor-card-grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr)); gap:9px 12px; }
+  .vendor-registers{ margin-top:12px; padding-top:12px; border-top:1px solid var(--border); }
+  .vendor-registers-label{
+    font-size:10.5px; font-weight:600; letter-spacing:0.05em; color:var(--text-faint);
+    text-transform:uppercase; margin-bottom:8px;
+  }
+  .vendor-register-rows{ display:flex; flex-direction:column; gap:6px; margin-bottom:8px; }
+  .vendor-register-row{ display:flex; gap:6px; align-items:center; }
+  .vendor-register-row input{
+    font:inherit; font-size:12.5px; color:var(--text); background:var(--surface);
+    border:1px solid var(--border); border-radius:6px; padding:6px 8px; min-width:0;
+  }
+  .vendor-register-row input[data-rfield="label"]{ flex:1.4; }
+  .vendor-register-row input[data-rfield="placeholder"]{ flex:1; font-family:'IBM Plex Mono',monospace; }
+  .vendor-register-row input:focus{ outline:none; border-color:var(--accent); }
+  .welcome-vendor-list{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  .welcome-vendor-btn{ min-width:120px; padding:14px 16px; font-size:13.5px; font-weight:600; }
+
+  /* per-vendor settings page: a narrow vendor picker beside the detail form,
+     so each maker's keywords/registers/instruction categories live on their
+     own page instead of one long stacked list of every vendor's card. */
+  .wide-modal{ width:min(920px,95vw); }
+  .vendor-settings-layout{ display:flex; gap:16px; align-items:flex-start; width:100%; }
+  .vendor-nav{ width:150px; flex:none; display:flex; flex-direction:column; gap:3px; }
+  .vendor-nav-item{
+    display:flex; align-items:center; justify-content:space-between; gap:6px; width:100%;
+    font:inherit; font-size:12.5px; font-weight:500; text-align:left;
+    color:var(--text-dim); background:var(--surface-2); border:1px solid var(--border); border-radius:7px;
+    padding:8px 9px; cursor:pointer;
+  }
+  .vendor-nav-item:hover{ color:var(--text); border-color:var(--border-strong); }
+  .vendor-nav-item.is-active{ color:var(--text); background:var(--surface-3); border-color:var(--accent); }
+  .vendor-nav-name{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .vendor-nav-delete{
+    flex:none; width:16px; height:16px; border-radius:4px; display:flex; align-items:center; justify-content:center;
+    color:var(--text-faint); font-size:10px;
+  }
+  .vendor-nav-delete:hover{ background:var(--surface-3); color:var(--text); }
+  .vendor-detail{ flex:1; min-width:0; }
+  .vendor-categories{ margin-top:12px; padding-top:12px; border-top:1px solid var(--border); }
+  .vendor-category{ border:1px solid var(--border); border-radius:8px; padding:10px; background:var(--surface); margin-bottom:8px; }
+  .vendor-category-head{ display:flex; gap:8px; align-items:center; margin-bottom:8px; }
+  .vendor-category-head select{
+    font:inherit; font-size:12.5px; color:var(--text); background:var(--surface-2);
+    border:1px solid var(--border); border-radius:6px; padding:6px 8px; flex:none;
+  }
+  .vendor-modifier-settings{
+    display:flex; flex-direction:column; gap:8px; margin-bottom:10px; padding:9px 10px;
+    background:var(--surface-2); border:1px solid var(--border); border-radius:7px;
+  }
+  .vendor-modifier-settings select{
+    font:inherit; font-size:12.5px; color:var(--text); background:var(--surface);
+    border:1px solid var(--border); border-radius:6px; padding:5px 7px;
+  }
+  .modifier-applies-all{ display:flex; align-items:center; gap:6px; font-size:12.5px; color:var(--text-dim); cursor:pointer; }
+  .modifier-applies-list{ display:flex; flex-wrap:wrap; gap:8px 14px; padding-top:2px; }
+  .modifier-applies-item{ display:flex; align-items:center; gap:5px; font-size:12px; color:var(--text-dim); cursor:pointer; }
+
+  /* composable instruction block: base + optional attached modifiers */
+  .block-item.is-expanded .block-params.instruction-params{ display:flex; flex-direction:column; gap:10px; }
+  .instr-base{ display:flex; flex-direction:column; gap:8px; }
+  .instr-row{ display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; }
+  .instr-row select{
+    font:inherit; font-family:'IBM Plex Mono',monospace; font-size:12.5px; color:var(--text);
+    background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:6px 8px;
+  }
+  .instr-values{ display:flex; flex-wrap:wrap; gap:9px 12px; }
+  .instr-modifiers{ display:flex; flex-direction:column; gap:8px; }
+  .instr-modifier{ border:1px solid var(--border); border-radius:7px; padding:9px; background:var(--surface-2); display:flex; flex-direction:column; gap:8px; }
+
+  /* body layout */
+  .body{ display:flex; flex:1; min-height:0; }
+  .sidebar{
+    width:230px; flex:none; border-right:1px solid var(--border);
+    background:var(--surface); padding:16px 14px; overflow-y:auto;
+  }
+  .sidebar-label{
+    font-size:11px; font-weight:600; letter-spacing:0.08em; color:var(--text-faint);
+    text-transform:uppercase; margin:0 0 10px 2px;
+  }
+  .sidebar-hint{ font-size:11.5px; color:var(--text-faint); margin:14px 2px 0; line-height:1.6; }
+  .palette-item{
+    display:flex; gap:9px; align-items:flex-start; padding:9px 8px; border-radius:8px;
+    border:1px solid transparent; cursor:grab; margin-bottom:4px; touch-action:none;
+  }
+  .palette-item:hover{ background:var(--surface-2); border-color:var(--border); }
+  .palette-item:active{ cursor:grabbing; }
+  .palette-drag-handle{
+    flex:none; width:12px; text-align:center; color:var(--text-faint); font-size:12px;
+    line-height:28px; cursor:grab; letter-spacing:-1px; touch-action:none; align-self:stretch;
+  }
+  .palette-drag-handle:hover{ color:var(--text); }
+  .palette-item.palette-dragging{ opacity:0.4; }
+  .palette-icon{
+    width:28px;height:28px;border-radius:6px;flex:none;
+    display:flex;align-items:center;justify-content:center;
+    background:color-mix(in srgb, var(--type-color) 18%, transparent);
+    color:var(--type-color);
+  }
+  .palette-icon svg{ width:16px;height:16px; }
+  .palette-text-title{ font-size:12.5px; font-weight:600; color:var(--text); }
+  .palette-text-desc{ font-size:11px; color:var(--text-faint); margin-top:1px; }
+
+  .canvas-wrap{ flex:1; overflow-y:auto; padding:24px 26px 60px; min-width:0; }
+  .canvas-inner{ max-width:760px; margin:0 auto; position:relative; }
+  .connection-svg{ position:absolute; top:0; left:0; width:100%; height:100%; overflow:visible; pointer-events:none; z-index:1; }
+  .connection-svg .conn-line{ fill:none; stroke:var(--accent); stroke-width:2; pointer-events:stroke; }
+  .connection-svg .conn-hit{ fill:none; stroke:transparent; stroke-width:14; cursor:pointer; pointer-events:stroke; }
+  .connection-svg .conn-hit:hover + .conn-line{ stroke-width:3; }
+  .connection-svg .conn-temp{ stroke-dasharray:5,4; opacity:0.85; pointer-events:none; }
+  .connector-handle{
+    flex:none; width:13px;height:13px; border-radius:50%; border:2px solid var(--accent);
+    background:var(--surface); cursor:crosshair; align-self:center; margin-left:2px; touch-action:none;
+  }
+  .connector-handle:hover{ background:var(--accent); }
+  .block-item.connect-target .block-card{ outline:2px solid var(--accent); outline-offset:2px; }
+
+  /* block list / spine */
+  .block-list{ position:relative; display:flex; flex-direction:column; gap:12px; padding-left:22px; }
+  .block-list::before{
+    content:""; position:absolute; left:6px; top:2px; bottom:34px; width:2px; background:var(--border);
+  }
+  .block-item{ position:relative; }
+  .block-item::before{
+    content:""; position:absolute; left:-22px; top:15px; width:9px; height:9px; margin-left:1.5px;
+    border-radius:50%; background:var(--type-color); box-shadow:0 0 0 3px var(--bg);
+  }
+  .block-item.dragging{ opacity:0.4; }
+
+  .block-card{
+    display:flex; gap:10px; align-items:flex-start;
+    background:var(--surface-2); border:1px solid var(--border); border-left:3px solid var(--type-color);
+    border-radius:8px; padding:10px 10px 10px 12px;
+  }
+  .block-item:hover .block-card{ border-color:var(--border-strong); border-left-color:var(--type-color); }
+  .block-drag-handle{
+    flex:none; width:14px; text-align:center; color:var(--text-faint); font-size:13px;
+    line-height:26px; cursor:grab; letter-spacing:-1px; touch-action:none;
+  }
+  .block-icon{
+    flex:none; width:28px;height:28px;border-radius:6px; margin-top:1px;
+    display:flex;align-items:center;justify-content:center;
+    background:color-mix(in srgb, var(--type-color) 18%, transparent); color:var(--type-color);
+  }
+  .block-icon svg{ width:16px;height:16px; }
+  .block-main{ flex:1; min-width:0; }
+  .block-titlerow{ display:flex; align-items:baseline; gap:9px; flex-wrap:wrap; min-height:26px; }
+  .block-title{ font-size:13px; font-weight:600; color:var(--text); flex:none; }
+  .block-preview{
+    font-size:12px; color:var(--text-dim); overflow:hidden; text-overflow:ellipsis;
+    white-space:nowrap; min-width:0; flex:1;
+  }
+  .block-actions{ flex:none; display:flex; gap:2px; margin-top:1px; }
+  .icon-btn{
+    width:24px;height:24px; border-radius:6px; border:1px solid transparent; background:transparent;
+    color:var(--text-faint); cursor:pointer; font-size:12px; display:flex;align-items:center;justify-content:center;
+  }
+  .icon-btn:hover{ background:var(--surface-3); color:var(--text); border-color:var(--border); }
+  .icon-btn.js-toggle{ transition:transform .15s ease; }
+  .block-item.is-expanded .icon-btn.js-toggle{ transform:rotate(180deg); }
+
+  .block-params{
+    display:none; grid-template-columns:repeat(auto-fit, minmax(140px,1fr)); gap:9px 12px;
+    margin-top:10px; padding-top:10px; border-top:1px solid var(--border);
+  }
+  .block-item.is-expanded .block-params{ display:grid; }
+  .field{ display:flex; flex-direction:column; gap:3px; min-width:0; }
+  .field.wide{ grid-column:1 / -1; }
+  .field span{ font-size:10.5px; font-weight:600; letter-spacing:0.05em; color:var(--text-faint); text-transform:uppercase; }
+  .field input, .field select{
+    font:inherit; font-family:'IBM Plex Mono',monospace; font-size:12.5px; color:var(--text);
+    background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:6px 8px; width:100%;
+  }
+  .field input:focus, .field select:focus{ outline:none; border-color:var(--accent); }
+
+  /* branch children */
+  .branch-children{ display:flex; gap:16px; margin-top:12px; }
+  .branch-branch{ flex:1; min-width:0; padding-left:14px; border-left:2px solid color-mix(in srgb, var(--branch) 55%, var(--border)); }
+  .branch-label{
+    font-size:10.5px; font-weight:700; letter-spacing:0.08em; padding:2px 8px; border-radius:20px;
+    display:inline-block; margin-bottom:10px;
+  }
+  .branch-label.yes{ color:var(--handshake); background:color-mix(in srgb, var(--handshake) 16%, transparent); }
+  .branch-label.no{ color:var(--branch); background:color-mix(in srgb, var(--branch) 16%, transparent); }
+
+  .loop-body{
+    margin-top:12px; padding-left:14px;
+    border-left:2px solid color-mix(in srgb, var(--type-color) 55%, var(--border));
+  }
+
+  .add-btn{
+    font:inherit; font-size:12px; font-weight:500; color:var(--text-faint);
+    background:transparent; border:1.5px dashed var(--border-strong); border-radius:8px;
+    padding:8px 10px; cursor:pointer; text-align:left; margin-left:0;
+  }
+  .add-btn:hover{ color:var(--accent); border-color:var(--accent); }
+  .instr-add-btn{
+    font:inherit; font-size:12px; font-weight:500; color:var(--text-faint);
+    background:transparent; border:1.5px dashed var(--border-strong); border-radius:8px;
+    padding:8px 10px; cursor:pointer; text-align:left; align-self:flex-start;
+  }
+  .instr-add-btn:hover{ color:var(--accent); border-color:var(--accent); }
+
+  .drop-indicator{ height:3px; border-radius:2px; background:var(--accent); margin:-6px 0; }
+
+  .drag-ghost{
+    position:fixed; z-index:100; pointer-events:none;
+    background:var(--surface-3); border:1px solid var(--accent); color:var(--text);
+    font-size:12px; font-weight:600; padding:5px 10px; border-radius:6px;
+    box-shadow:0 6px 18px rgba(0,0,0,0.32); white-space:nowrap;
+  }
+  body.is-dragging, body.is-dragging *{ cursor:grabbing !important; }
+
+  /* add-menu popover */
+  .add-menu{
+    position:fixed; z-index:50; background:var(--surface); border:1px solid var(--border-strong);
+    border-radius:9px; box-shadow:0 10px 30px rgba(0,0,0,0.35); padding:6px; display:none; min-width:200px;
+  }
+  .add-menu.open{ display:block; }
+  .add-menu-item{
+    display:flex; align-items:center; gap:9px; width:100%; text-align:left;
+    background:transparent; border:none; border-radius:7px; padding:8px 9px; cursor:pointer; color:var(--text);
+    font:inherit; font-size:12.5px;
+  }
+  .add-menu-item:hover{ background:var(--surface-2); }
+  .add-menu-item .block-icon{ width:22px;height:22px; }
+  .add-menu-item .block-icon svg{ width:13px;height:13px; }
+
+  @media (prefers-reduced-motion: reduce){
+    .icon-btn.js-toggle{ transition:none; }
+  }
+
+  @media (max-width:760px){
+    .body{ flex-direction:column; }
+    .sidebar{
+      width:auto; border-right:none; border-bottom:1px solid var(--border);
+      display:flex; gap:8px; overflow-x:auto; padding:12px 14px; align-items:center;
+    }
+    .sidebar-label{ display:none; }
+    .sidebar-hint{ display:none; }
+    .palette-item{ flex:none; margin-bottom:0; min-width:150px; }
+    .branch-children{ flex-direction:column; gap:12px; }
+  }
+
+  button, input, select{ font-family:inherit; }
+  :focus-visible{ outline:2px solid var(--accent); outline-offset:1px; }
+</style>
+
+<div class="app" id="app">
+  <div class="header">
+    <div class="logo-mark"></div>
+    <div class="logo-word">シーケンスベンチ</div>
+    <span class="crumb-sep">▸</span>
+    <input class="program-name-input" id="programNameInput" type="text" value="">
+    <div class="header-spacer"></div>
+    <span class="io-status" id="ioStatus"></span>
+    <span class="save-status" id="saveStatus">未保存</span>
+  </div>
+  <div class="ribbon">
+    <div class="ribbon-tabs" id="ribbonTabs">
+      <button type="button" class="ribbon-tab is-active" data-ribbon-tab="home">ホーム</button>
+      <button type="button" class="ribbon-tab" data-ribbon-tab="file">ファイル</button>
+      <button type="button" class="ribbon-tab" data-ribbon-tab="edit">編集</button>
+    </div>
+    <div class="ribbon-panels">
+      <div class="ribbon-panel is-active" data-ribbon-panel="home">
+        <div class="ribbon-group">
+          <span class="ribbon-group-label">メーカー</span>
+          <select class="vendor-select" id="vendorSelect"></select>
+        </div>
+        <div class="ribbon-group">
+          <span class="ribbon-group-label">用途</span>
+          <button type="button" class="apps-select-btn" id="appsSelectBtn"><span id="appsSelectLabel">用途なし</span> ▾</button>
+        </div>
+        <div class="ribbon-sep"></div>
+        <div class="ribbon-group">
+          <span class="ribbon-group-label">生成</span>
+          <button type="button" class="ghost-btn ribbon-btn-primary" id="codegenBtn" title="このプログラムを下書きテキストに変換">コード生成</button>
+        </div>
+      </div>
+      <div class="ribbon-panel" data-ribbon-panel="file">
+        <div class="ribbon-group">
+          <span class="ribbon-group-label">プロジェクト</span>
+          <button type="button" class="ghost-btn" id="newProjectBtn" title="新しい案件を、メーカー選択からやり直します">新規プロジェクト</button>
+        </div>
+        <div class="ribbon-sep"></div>
+        <div class="ribbon-group">
+          <span class="ribbon-group-label">保存・読み込み</span>
+          <div class="ribbon-group-row">
+            <button type="button" class="ghost-btn" id="exportBtn" title="すべてのプログラム・メーカー設定・用途設定をまとめて1ファイルに保存">すべて保存</button>
+            <button type="button" class="ghost-btn" id="importBtn">読み込み</button>
+            <input type="file" id="importFileInput" accept=".json,application/json" style="display:none">
+          </div>
+        </div>
+        <div class="ribbon-sep"></div>
+        <div class="ribbon-group">
+          <span class="ribbon-group-label">サンプル</span>
+          <button type="button" class="ghost-btn" id="resetBtn">サンプルを再読込</button>
+        </div>
+        <div class="ribbon-sep"></div>
+        <div class="ribbon-group">
+          <span class="ribbon-group-label">実機プログラムの取込み（下書き）</span>
+          <button type="button" class="ghost-btn" id="importProgramBtn" title="実機からエクスポートしたプログラムを読み込み、現在のプログラムを置き換えます">ファイルを選択</button>
+          <input type="file" id="importProgramFileInput" accept=".txt,.ls,.jbi,text/plain" style="display:none">
+        </div>
+      </div>
+      <div class="ribbon-panel" data-ribbon-panel="edit">
+        <div class="ribbon-group">
+          <span class="ribbon-group-label">メーカー設定</span>
+          <button type="button" class="icon-btn-outline" id="vendorSettingsBtn" aria-label="メーカー設定">⚙</button>
+        </div>
+        <div class="ribbon-group">
+          <span class="ribbon-group-label">用途設定</span>
+          <button type="button" class="icon-btn-outline" id="appsSettingsBtn" aria-label="用途設定">⚙</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="program-tabs" id="programTabs"></div>
+  <datalist id="programNameList"></datalist>
+  <datalist id="labelNameList"></datalist>
+  <div class="body">
+    <div class="sidebar">
+      <div class="sidebar-label">ブロックタイプ</div>
+      <div id="palette"></div>
+      <div class="sidebar-hint">ドラッグしてフローに追加、または各ブロックをドラッグして並べ替えできます。</div>
+    </div>
+    <div class="canvas-wrap">
+      <div class="canvas-inner" id="canvasInner">
+        <div id="canvas"></div>
+        <svg class="connection-svg" id="connectionSvg">
+          <defs>
+            <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"></path>
+            </marker>
+          </defs>
+          <g id="connLayer"></g>
+        </svg>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="add-menu" id="addMenu"></div>
+<div class="modal-backdrop" id="vendorModalBackdrop"></div>
+<div class="vendor-modal wide-modal" id="vendorModal">
+  <div class="vendor-modal-header">
+    <h2>メーカー設定</h2>
+    <button type="button" class="icon-btn" id="vendorModalClose" aria-label="閉じる">✕</button>
+  </div>
+  <div class="vendor-modal-body" id="vendorModalBody"></div>
+  <div class="vendor-modal-footer">
+    <button type="button" class="ghost-btn" id="addVendorBtn">＋ メーカーを追加</button>
+  </div>
+</div>
+<div class="apps-popover" id="appsPopover"></div>
+<div class="modal-backdrop" id="appsModalBackdrop"></div>
+<div class="vendor-modal" id="appsModal">
+  <div class="vendor-modal-header">
+    <h2>用途設定</h2>
+    <button type="button" class="icon-btn" id="appsModalClose" aria-label="閉じる">✕</button>
+  </div>
+  <div class="vendor-modal-body" id="appsModalBody"></div>
+  <div class="vendor-modal-footer">
+    <button type="button" class="ghost-btn" id="addAppBtn">＋ 用途を追加</button>
+  </div>
+</div>
+<div class="modal-backdrop" id="welcomeBackdrop"></div>
+<div class="vendor-modal" id="welcomeModal">
+  <div class="vendor-modal-header">
+    <h2>ようこそ</h2>
+    <button type="button" class="icon-btn" id="welcomeModalClose" aria-label="閉じる">✕</button>
+  </div>
+  <div class="vendor-modal-body">
+    <div class="sidebar-hint" style="margin:0 0 12px;">今回の案件で使用するロボットメーカーを選択してください。以降、この案件内で追加するプログラムには自動で同じメーカーが引き継がれます。</div>
+    <div class="welcome-vendor-list" id="welcomeVendorList"></div>
+    <div style="text-align:center;margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
+      <div class="sidebar-hint" style="margin:0 0 8px;">使いたいメーカーがリストに無い場合</div>
+      <button type="button" class="ghost-btn" id="welcomeAddVendorBtn">＋ 新しいメーカーを追加</button>
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop" id="codegenModalBackdrop"></div>
+<div class="vendor-modal" id="codegenModal">
+  <div class="vendor-modal-header">
+    <h2>コード生成（下書き）</h2>
+    <button type="button" class="icon-btn" id="codegenModalClose" aria-label="閉じる">✕</button>
+  </div>
+  <div class="vendor-modal-body">
+    <div class="sidebar-hint" style="margin:0;">移動命令の座標（P[ ]・P000など）は現場教示前提のプレースホルダーのままです。IF・WAIT等の構文は下書きレベルのため、実機・機種の正式仕様に合わせて最終確認してください。</div>
+    <textarea id="codegenOutput" class="mono" readonly spellcheck="false"
+      style="width:100%;min-height:380px;resize:vertical;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:10px;font-size:12.5px;line-height:1.6;"></textarea>
+  </div>
+  <div class="vendor-modal-footer" style="display:flex;gap:8px;">
+    <button type="button" class="ghost-btn" id="codegenCopyBtn">コピー</button>
+    <button type="button" class="ghost-btn" id="codegenDownloadBtn">テキストとして保存</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var PROGRAMS_STORAGE_KEY = 'seqbench-programs-v1';
+  var LEGACY_FLOW_STORAGE_KEY = 'seqbench-flow-v1';
+  var idCounter = 1;
+  function newId(){ return 'b' + (idCounter++); }
+  function newProgramId(){ return 'p_' + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+  var TYPE_LABEL = {
+    move:'移動', handshake:'ハンドシェイク', special:'特殊命令', calc:'計算式', branch:'条件分岐',
+    loop:'ループ', jump:'ジャンプ', label:'ラベル',
+    wait:'待機', subroutine:'プログラム呼出', multitask:'マルチタスク', raw:'テキスト', instruction:'命令'
+  };
+  var TYPE_DESC = {
+    move:'PTP / LIN 移動命令', handshake:'信号出力と応答待ち', special:'溶接・レーザーなど用途固有の命令',
+    calc:'変数・位置変数の計算方法を記述', branch:'条件により分岐', loop:'条件や回数を指定してくり返す',
+    jump:'ラベルや他プログラムへ移動', label:'ジャンプ先などの目印',
+    wait:'時間または条件待ち', subroutine:'別プログラムの呼び出し（呼び出し元に戻る）',
+    multitask:'別プログラムを並行タスクとして開始・停止', raw:'未対応の行やそのまま残したい命令を保持',
+    instruction:'メーカー設定に登録したカテゴリ・命令から組み立てる'
+  };
+  var TYPE_ORDER = ['move','handshake','special','calc','branch','loop','jump','label','wait','subroutine','multitask','instruction','raw'];
+
+  /* Palette display order is a personal tool preference (not part of any
+     program), so it's stored on its own and just needs to reconcile with
+     TYPE_ORDER: keep the user's ordering for ids that still exist, append
+     any new type ids the user's saved order doesn't know about yet, and
+     silently drop ids that no longer exist. */
+  var PALETTE_ORDER_KEY = 'seqbench-palette-order-v1';
+  function loadPaletteOrder(){
+    try{
+      var raw = localStorage.getItem(PALETTE_ORDER_KEY);
+      if(raw){ var parsed = JSON.parse(raw); if(Array.isArray(parsed) && parsed.length) return parsed; }
+    }catch(e){}
+    return TYPE_ORDER.slice();
+  }
+  function savePaletteOrder(){ try{ localStorage.setItem(PALETTE_ORDER_KEY, JSON.stringify(paletteOrder)); }catch(e){} }
+  var paletteOrder = loadPaletteOrder();
+  function orderedTypes(){
+    var known = paletteOrder.filter(function(t){ return TYPE_ORDER.indexOf(t)>-1; });
+    TYPE_ORDER.forEach(function(t){ if(known.indexOf(t)===-1) known.push(t); });
+    return known;
+  }
+
+  /* Vendor presets only change notation defaults (new-block placeholders,
+     motion-type choices, instruction keywords) — never rewrite values
+     already typed into a block, since manufacturer-specific detail belongs
+     in the メモ欄. Presets themselves live in a separate, user-editable list
+     (see 設定 modal below) so adding a third/fourth manufacturer needs no
+     code change.
+
+     Every per-vendor notation slot (CALL prefix, JMP prefix, motion-type
+     names, WHILE/FOR keywords, placeholder examples, ...) lives in ONE flat
+     `keywords` dictionary instead of a bespoke nested field per block type —
+     adding a new block type's notation later just means adding one row to
+     KEYWORD_DEFS below; the settings-modal UI and the migration/fallback
+     logic pick it up automatically. */
+  var VENDOR_STORAGE_KEY = 'seqbench-vendors-v1';
+  var KEYWORD_DEFS = [
+    {id:'motionTypes', label:'動作種別（カンマ区切り）', wide:true},
+    {id:'movePosition', label:'位置プレースホルダー'},
+    {id:'moveSpeed', label:'速度プレースホルダー'},
+    {id:'hsOut', label:'出力信号'},
+    {id:'hsIn', label:'入力信号'},
+    {id:'hsTimeout', label:'タイムアウト'},
+    {id:'waitDuration', label:'待機時間'},
+    {id:'labelPlaceholder', label:'ラベルのプレースホルダー'},
+    {id:'jumpPrefix', label:'ジャンプ接頭辞'},
+    {id:'subName', label:'プログラム名プレースホルダー'},
+    {id:'taskPrefix', label:'マルチタスク接頭辞'},
+    {id:'callPrefix', label:'CALL接頭辞'}
+  ];
+  var FALLBACK_KEYWORDS = {
+    motionTypes:'PTP, LIN, CIRC', movePosition:'P[ ]', moveSpeed:'100%',
+    hsOut:'DO[ ]', hsIn:'DI[ ]', hsTimeout:'3.0s', waitDuration:'1.0s',
+    labelPlaceholder:'LBL[1]', jumpPrefix:'JMP ', subName:'SubProgram', callPrefix:'CALL ', taskPrefix:'RUN '
+  };
+  function defaultVendors(){
+    return [
+      { id:'fanuc', name:'FANUC',
+        keywords:{
+          motionTypes:'PTP, LIN, CIRC', movePosition:'P[ ]', moveSpeed:'100%',
+          hsOut:'DO[ ]', hsIn:'DI[ ]', hsTimeout:'3.0s', waitDuration:'1.0s',
+          labelPlaceholder:'LBL[1]', jumpPrefix:'JMP ', subName:'SubProgram', callPrefix:'CALL ', taskPrefix:'RUN '
+        },
+        registers:[
+          {label:'数値レジスタ', placeholder:'R[ ]'},
+          {label:'位置レジスタ', placeholder:'PR[ ]'},
+          {label:'ビジョンレジスタ', placeholder:'VR[ ]'},
+          {label:'パレットレジスタ', placeholder:'PL[ ]'}
+        ],
+        categories:[] },
+      { id:'yaskawa', name:'安川電機',
+        keywords:{
+          motionTypes:'MOVJ, MOVL, MOVC', movePosition:'P000', moveSpeed:'VJ=50.00',
+          hsOut:'OUT#( )', hsIn:'IN#( )', hsTimeout:'3.00sec', waitDuration:'1.00sec',
+          labelPlaceholder:'*LABEL1', jumpPrefix:'JUMP ', subName:'SubJob', callPrefix:'CALL JOB:', taskPrefix:'START '
+        },
+        registers:[
+          {label:'B変数（バイト）', placeholder:'B000'},
+          {label:'I変数（整数）', placeholder:'I000'},
+          {label:'D変数（倍長）', placeholder:'D000'},
+          {label:'R変数（実数）', placeholder:'R000'},
+          {label:'P変数（位置）', placeholder:'P000'},
+          {label:'BP変数（基準位置）', placeholder:'BP000'}
+        ],
+        categories:[
+          {name:'入出力命令', kind:'base', instructions:[]},
+          {name:'制御命令', kind:'base', instructions:[]},
+          {name:'演算命令', kind:'base', instructions:[]},
+          {name:'移動命令', kind:'base', instructions:[]},
+          {name:'シフト命令', kind:'base', instructions:[]},
+          {name:'命令につく命令', kind:'modifier', attachPosition:'after', appliesToAll:true, appliesTo:[], instructions:[]},
+          {name:'アーク溶接命令', kind:'base', instructions:[]},
+          {name:'ハンドリング命令', kind:'base', instructions:[]},
+          {name:'汎用命令', kind:'base', instructions:[]}
+        ] }
+    ];
+  }
+  function loadVendors(){
+    try{
+      var raw = localStorage.getItem(VENDOR_STORAGE_KEY);
+      if(raw){
+        var parsed = JSON.parse(raw);
+        if(Array.isArray(parsed) && parsed.length){
+          parsed.forEach(migrateVendor);
+          return parsed;
+        }
+      }
+    }catch(e){}
+    return defaultVendors();
+  }
+  function migrateVendor(v){
+    if(!Array.isArray(v.registers) || !v.registers.length){
+      if(v.calc && (v.calc.numTarget || v.calc.posTarget)){
+        v.registers = [
+          {label:'数値レジスタ', placeholder:v.calc.numTarget || 'R[ ]'},
+          {label:'位置レジスタ', placeholder:v.calc.posTarget || 'PR[ ]'}
+        ];
+      } else {
+        v.registers = [{label:'レジスタ', placeholder:''}];
+      }
+    }
+    if(!v.keywords){
+      v.keywords = {
+        motionTypes: (v.motionTypes||['PTP','LIN','CIRC']).join(', '),
+        movePosition: (v.move&&v.move.position) || FALLBACK_KEYWORDS.movePosition,
+        moveSpeed: (v.move&&v.move.speed) || FALLBACK_KEYWORDS.moveSpeed,
+        hsOut: (v.handshake&&v.handshake.out) || FALLBACK_KEYWORDS.hsOut,
+        hsIn: (v.handshake&&v.handshake.in) || FALLBACK_KEYWORDS.hsIn,
+        hsTimeout: (v.handshake&&v.handshake.timeout) || FALLBACK_KEYWORDS.hsTimeout,
+        waitDuration: (v.wait&&v.wait.duration) || FALLBACK_KEYWORDS.waitDuration,
+        labelPlaceholder: (v.label&&v.label.placeholder) || FALLBACK_KEYWORDS.labelPlaceholder,
+        jumpPrefix: (v.jump&&v.jump.prefix) || FALLBACK_KEYWORDS.jumpPrefix,
+        subName: (v.subroutine&&v.subroutine.name) || FALLBACK_KEYWORDS.subName,
+        callPrefix: (v.subroutine&&v.subroutine.callPrefix) || FALLBACK_KEYWORDS.callPrefix
+      };
+    }
+    KEYWORD_DEFS.forEach(function(def){
+      if(v.keywords[def.id]===undefined) v.keywords[def.id] = FALLBACK_KEYWORDS[def.id];
+    });
+    if(!Array.isArray(v.categories)) v.categories = [];
+    v.categories.forEach(function(cat){
+      if(cat.kind!=='modifier') cat.kind = 'base';
+      if(cat.kind==='modifier'){
+        if(cat.attachPosition!=='before' && cat.attachPosition!=='after') cat.attachPosition = 'after';
+        if(typeof cat.appliesToAll!=='boolean') cat.appliesToAll = true;
+        if(!Array.isArray(cat.appliesTo)) cat.appliesTo = [];
+      }
+      if(!Array.isArray(cat.instructions)) cat.instructions = [];
+    });
+    delete v.calc; delete v.motionTypes; delete v.move; delete v.handshake;
+    delete v.wait; delete v.label; delete v.jump; delete v.subroutine;
+    return v;
+  }
+  function saveVendors(){ try{ localStorage.setItem(VENDOR_STORAGE_KEY, JSON.stringify(vendorList)); }catch(e){} }
+  var vendorSaveTimer = null;
+  function scheduleSaveVendors(){ clearTimeout(vendorSaveTimer); vendorSaveTimer = setTimeout(saveVendors, 400); }
+  function getVendor(id){
+    for(var i=0;i<vendorList.length;i++){ if(vendorList[i].id===id) return vendorList[i]; }
+    return null;
+  }
+  function newVendorId(){
+    var n = 1;
+    while(getVendor('custom'+n)) n++;
+    return 'custom'+n;
+  }
+  var vendorList = loadVendors();
+  function currentVendor(){ return getVendor(model.vendor) || vendorList[0]; }
+  function vendorMotionTypes(v){
+    var arr = (v.keywords.motionTypes||'').split(',').map(function(s){ return s.trim(); }).filter(Boolean);
+    return arr.length ? arr : ['MOVE'];
+  }
+  function motionTypeOptions(){
+    var combined = vendorMotionTypes(currentVendor());
+    vendorList.forEach(function(v){
+      vendorMotionTypes(v).forEach(function(o){ if(combined.indexOf(o)===-1) combined.push(o); });
+    });
+    return combined;
+  }
+  function pickRegLabel(v, keywords, fallbackIdx){
+    for(var i=0;i<v.registers.length;i++){
+      for(var k=0;k<keywords.length;k++){
+        if(v.registers[i].label.indexOf(keywords[k])>-1) return v.registers[i].label;
+      }
+    }
+    return v.registers[fallbackIdx||0].label;
+  }
+  function registerCategoryOptions(){
+    var combined = currentVendor().registers.map(function(r){ return r.label; });
+    vendorList.forEach(function(v){
+      v.registers.forEach(function(r){ if(combined.indexOf(r.label)===-1) combined.push(r.label); });
+    });
+    return combined;
+  }
+
+  /* 用途 (application/process) presets — separate from vendor, because a
+     single program commonly combines several at once (e.g. handling AND
+     arc welding), so this is a checklist per program rather than a single
+     pick like vendor. Each preset just holds a user-editable list of named
+     instructions (identical shape to a vendor's register categories) that
+     feed the "特殊命令" block's dropdown when that preset is enabled. */
+  var APPS_STORAGE_KEY = 'seqbench-apps-v1';
+  function defaultApps(){
+    return [
+      { id:'arcweld', name:'アーク溶接', instructions:[
+          {label:'アークオン', value:'ARC-ON'},
+          {label:'アークオフ', value:'ARC-OFF'},
+          {label:'ウィービング開始', value:'WEAVE-ON'},
+          {label:'ウィービング終了', value:'WEAVE-OFF'}
+        ] },
+      { id:'spotweld', name:'スポット溶接', instructions:[
+          {label:'スポット溶接実行', value:'SPOT'},
+          {label:'ガン開', value:'GUN-OPEN'},
+          {label:'ガン閉', value:'GUN-CLOSE'}
+        ] },
+      { id:'laser', name:'レーザー加工', instructions:[
+          {label:'レーザーオン', value:'LASER-ON'},
+          {label:'レーザーオフ', value:'LASER-OFF'}
+        ] }
+    ];
+  }
+  function loadApps(){
+    try{
+      var raw = localStorage.getItem(APPS_STORAGE_KEY);
+      if(raw){
+        var parsed = JSON.parse(raw);
+        if(Array.isArray(parsed)){
+          parsed.forEach(function(a){ if(!Array.isArray(a.instructions)) a.instructions = []; });
+          return parsed;
+        }
+      }
+    }catch(e){}
+    return defaultApps();
+  }
+  function saveApps(){ try{ localStorage.setItem(APPS_STORAGE_KEY, JSON.stringify(appList)); }catch(e){} }
+  var appSaveTimer = null;
+  function scheduleSaveApps(){ clearTimeout(appSaveTimer); appSaveTimer = setTimeout(saveApps, 400); }
+  function getApp(id){
+    for(var i=0;i<appList.length;i++){ if(appList[i].id===id) return appList[i]; }
+    return null;
+  }
+  function newAppId(){
+    var n = 1;
+    while(getApp('customapp'+n)) n++;
+    return 'customapp'+n;
+  }
+  var appList = loadApps();
+  function specialInstructionOptions(currentKind){
+    var combined = [];
+    (model.enabledApps||[]).forEach(function(appId){
+      var app = getApp(appId);
+      if(app) app.instructions.forEach(function(ins){ if(combined.indexOf(ins.label)===-1) combined.push(ins.label); });
+    });
+    if(currentKind && combined.indexOf(currentKind)===-1) combined.unshift(currentKind);
+    return combined;
+  }
+
+  function icon(type){
+    switch(type){
+      case 'move': return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 12 12"/><path d="M12 12h-4M12 12v4"/><circle cx="18" cy="6" r="2.4"/></svg>';
+      case 'handshake': return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14"/><path d="M16 5v14"/><path d="M8 10l-3.5 2.5L8 15"/><path d="M16 10l3.5 2.5L16 15"/></svg>';
+      case 'calc': return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5c-1.2 0-2 .8-2 2v3c0 1-.4 1.5-1 2 .6.5 1 1 1 2v3c0 1.2.8 2 2 2"/><path d="M18 5c1.2 0 2 .8 2 2v3c0 1 .4 1.5 1 2-.6.5-1 1-1 2v3c0 1.2-.8 2-2 2"/><path d="M10 11h4M10 13.5h4"/></svg>';
+      case 'branch': return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l8 9-8 9-8-9z"/></svg>';
+      case 'loop': return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.34-5.66"/><path d="M4 4v5h5"/></svg>';
+      case 'special': return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c-1.5 3.5-5 4.5-5 9a5 5 0 0 0 10 0c0-1.8-.8-2.8-1.6-3.6.2 1.6-.6 2.6-1.6 2.6-1.1 0-1.6-.9-1.4-2C12.8 7.4 13.4 5.6 12 3z"/></svg>';
+      case 'jump': return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17c4-9 14-9 18 0"/><path d="M15 12l6 5-6 5"/></svg>';
+      case 'label': return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v18"/><path d="M6 4h12l-3.2 4L18 12H6"/></svg>';
+      case 'wait': return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.5V12l3 2"/></svg>';
+      case 'subroutine': return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="10" width="7" height="7" rx="1.4"/><rect x="14" y="4" width="7" height="7" rx="1.4"/><path d="M10 13.5h2.2A2.3 2.3 0 0 0 14.5 11.2V11"/></svg>';
+      case 'multitask': return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11M14 7l4-3M14 7l4 3"/><path d="M3 17h11M14 17l4-3M14 17l4 3"/></svg>';
+      case 'raw': return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 13h6M9 16.5h6"/></svg>';
+      case 'instruction': return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="9" width="9" height="6" rx="1.4"/><path d="M13 11h3l3-2.5V17.5L16 15h-3"/></svg>';
+    }
+    return '';
+  }
+
+  function esc(s){
+    return String(s==null?'':s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  /* ---------- model ---------- */
+  function mkBlock(type, params){ return { id:newId(), type:type, params:params, collapsed:true }; }
+  function mkBranch(condition, yesList, noList){ return { id:newId(), type:'branch', params:{condition:condition, note:''}, collapsed:true, yes:yesList, no:noList }; }
+  function mkLoop(type, params, bodyList){ return { id:newId(), type:type, params:params, collapsed:true, body:bodyList||[] }; }
+
+  function sampleProgram(vendorId){
+    idCounter = 1;
+    var v = getVendor(vendorId) || vendorList[0];
+    if(v.id==='fanuc' || v.id==='yaskawa') return builtinSample(v.id);
+    return genericSample(v);
+  }
+
+  function genericSample(v){
+    var reg1 = v.registers.length>1 ? v.registers[1] : v.registers[0];
+    var startLabel = createDefaultBlock('label', v); startLabel.params.note = 'サイクル開始点';
+    var home = createDefaultBlock('move', v); home.params.position = v.keywords.movePosition + '（Home）';
+    var waitB = createDefaultBlock('wait', v); waitB.params.note = '姿勢安定待ち';
+    var hs1 = createDefaultBlock('handshake', v); hs1.params.note = 'ワーク供給要求';
+    var calcB = createDefaultBlock('calc', v);
+    calcB.params.kind = reg1.label; calcB.params.target = reg1.placeholder + 'A';
+    calcB.params.expression = reg1.placeholder + 'B + オフセット(Z+80)';
+    calcB.params.note = 'ピック点から退避量を加算してアプローチ点を算出';
+    var approach = createDefaultBlock('move', v); approach.params.position = reg1.placeholder + 'A（アプローチ）';
+    var pick = createDefaultBlock('move', v); pick.params.position = reg1.placeholder + 'B（ピック）';
+    var hs2 = createDefaultBlock('handshake', v); hs2.params.note = 'グリッパ閉';
+    var retreat = createDefaultBlock('move', v); retreat.params.position = reg1.placeholder + 'A（リトラクト）';
+    var errSub = createDefaultBlock('subroutine', v); errSub.params.name = 'ErrorHandler'; errSub.params.note = 'ワーク無し異常処理';
+    var retryJump = createDefaultBlock('jump', v);
+    retryJump.params.targetType = 'ラベル'; retryJump.params.target = startLabel.params.name; retryJump.params.note = '開始点へ戻ってリトライ';
+    var homeAgain = createDefaultBlock('move', v); homeAgain.params.position = v.keywords.movePosition + '（Home）';
+    var counter = createDefaultBlock('calc', v); counter.params.expression = counter.params.target + ' + 1'; counter.params.note = '生産数カウントアップ';
+    var doneSub = createDefaultBlock('subroutine', v); doneSub.params.name = 'CycleComplete';
+    var branch = mkBranch('（ワーク有無の条件式）', [calcB, approach, pick, hs2, retreat], [errSub, retryJump]);
+    return {
+      programName:'プログラム A', vendor:v.id,
+      root:[startLabel, home, waitB, hs1, branch, homeAgain, counter, doneSub],
+      connections:[{id:newConnId(), from:retryJump.id, to:startLabel.id}],
+      enabledApps:[]
+    };
+  }
+
+  function builtinSample(vendor){
+    var v = getVendor(vendor);
+    var posLabel = pickRegLabel(v, ['位置'], v.registers.length>1?1:0);
+    var numLabel = pickRegLabel(v, ['数値','整数'], 0);
+    var startLabel = mkBlock('label', {name:v.keywords.labelPlaceholder, note:'サイクル開始点'});
+    var retryJump = mkBlock('jump', {targetType:'ラベル', target:v.keywords.labelPlaceholder, note:'開始点へ戻ってリトライ'});
+    var root = vendor==='yaskawa' ? [
+        startLabel,
+        mkBlock('move', {motionType:'MOVJ', position:'P000（Home）', speed:'VJ=100.00', note:''}),
+        mkBlock('wait', {duration:'0.50sec', note:'姿勢安定待ち'}),
+        mkBlock('handshake', {outSignal:'OUT#(1)', outState:'ON', inSignal:'IN#(1)', inState:'ON', timeout:'5.00sec', note:'ワーク供給要求'}),
+        mkBranch('IN#(2)=ON（ワーク有無）', [
+            mkBlock('calc', {kind:posLabel, target:'P001', expression:'P002 + オフセット(Z+80)', note:'ピック点から退避量を加算してアプローチ点を算出'}),
+            mkBlock('move', {motionType:'MOVL', position:'P001（アプローチ）', speed:'VL=50.00', note:''}),
+            mkBlock('move', {motionType:'MOVL', position:'P002（ピック）', speed:'VL=20.00', note:''}),
+            mkBlock('handshake', {outSignal:'OUT#(2)', outState:'ON', inSignal:'IN#(3)', inState:'ON', timeout:'2.00sec', note:'グリッパ閉'}),
+            mkBlock('move', {motionType:'MOVL', position:'P001（リトラクト）', speed:'VL=50.00', note:''})
+          ], [
+            mkBlock('subroutine', {name:'ErrorHandler', note:'ワーク無し異常処理'}),
+            retryJump
+          ]),
+        mkBlock('move', {motionType:'MOVJ', position:'P000（Home）', speed:'VJ=100.00', note:''}),
+        mkBlock('calc', {kind:numLabel, target:'I001', expression:'I001 + 1', note:'生産数カウントアップ'}),
+        mkBlock('subroutine', {name:'CycleComplete', note:''})
+      ] : [
+        startLabel,
+        mkBlock('move', {motionType:'PTP', position:'P[1]（Home）', speed:'100%', note:''}),
+        mkBlock('wait', {duration:'0.5s', note:'姿勢安定待ち'}),
+        mkBlock('handshake', {outSignal:'DO[1]', outState:'ON', inSignal:'DI[1]', inState:'ON', timeout:'5.0s', note:'ワーク供給要求'}),
+        mkBranch('DI[2] = ON（ワーク有無）', [
+            mkBlock('calc', {kind:posLabel, target:'PR[2]', expression:'PR[3] + オフセット(Z+80)', note:'ピック点から退避量を加算してアプローチ点を算出'}),
+            mkBlock('move', {motionType:'LIN', position:'PR[2]（アプローチ）', speed:'50%', note:''}),
+            mkBlock('move', {motionType:'LIN', position:'PR[3]（ピック）', speed:'20%', note:''}),
+            mkBlock('handshake', {outSignal:'DO[2]', outState:'ON', inSignal:'DI[3]', inState:'ON', timeout:'2.0s', note:'グリッパ閉'}),
+            mkBlock('move', {motionType:'LIN', position:'PR[2]（リトラクト）', speed:'50%', note:''})
+          ], [
+            mkBlock('subroutine', {name:'ErrorHandler', note:'ワーク無し異常処理'}),
+            retryJump
+          ]),
+        mkBlock('move', {motionType:'PTP', position:'P[1]（Home）', speed:'100%', note:''}),
+        mkBlock('calc', {kind:numLabel, target:'R[1]', expression:'R[1] + 1', note:'生産数カウントアップ'}),
+        mkBlock('subroutine', {name:'CycleComplete', note:''})
+      ];
+    return {
+      programName:'プログラム A', vendor:vendor, root:root,
+      connections:[{id:newConnId(), from:retryJump.id, to:startLabel.id}],
+      enabledApps:[]
+    };
+  }
+
+  function createDefaultBlock(type, vOverride){
+    var v = vOverride || currentVendor();
+    switch(type){
+      case 'move': return mkBlock('move', {motionType:vendorMotionTypes(v)[0], position:v.keywords.movePosition, speed:v.keywords.moveSpeed, note:''});
+      case 'handshake': return mkBlock('handshake', {outSignal:v.keywords.hsOut, outState:'ON', inSignal:v.keywords.hsIn, inState:'ON', timeout:v.keywords.hsTimeout, note:''});
+      case 'special': {
+        var opts = specialInstructionOptions();
+        return mkBlock('special', {kind:opts[0]||'', target:'', note:''});
+      }
+      case 'calc': return mkBlock('calc', {kind:v.registers[0].label, target:v.registers[0].placeholder, expression:'', note:''});
+      case 'branch': return mkBranch('条件式', [], []);
+      case 'loop': return mkLoop('loop', {condition:'条件／回数（詳細はメモへ）', note:''}, []);
+      case 'jump': return mkBlock('jump', {targetType:'ラベル', target:v.keywords.labelPlaceholder, note:''});
+      case 'label': return mkBlock('label', {name:v.keywords.labelPlaceholder, note:''});
+      case 'wait': return mkBlock('wait', {duration:v.keywords.waitDuration, note:''});
+      case 'subroutine': return mkBlock('subroutine', {name:v.keywords.subName, note:''});
+      case 'multitask': return mkBlock('multitask', {action:'開始', target:v.keywords.subName, note:''});
+      case 'raw': return mkBlock('raw', {text:'', note:''});
+      case 'instruction': return mkBlock('instruction', {categoryName:'', instructionLabel:'', values:{}, modifiers:[], note:''});
+    }
+  }
+
+  function isContainer(type){ return type==='branch' || type==='loop'; }
+
+  function cloneBlock(b){
+    var nb = { id:newId(), type:b.type, params:Object.assign({}, b.params), collapsed:true };
+    if(b.type==='branch'){ nb.yes=b.yes.map(cloneBlock); nb.no=b.no.map(cloneBlock); }
+    else if(b.type==='loop'){ nb.body=b.body.map(cloneBlock); }
+    return nb;
+  }
+
+  function walk(list, fn){
+    for(var i=0;i<list.length;i++){
+      fn(list[i]);
+      if(list[i].type==='branch'){ walk(list[i].yes, fn); walk(list[i].no, fn); }
+      else if(list[i].type==='loop'){ walk(list[i].body, fn); }
+    }
+  }
+
+  function findBlock(id, list){
+    list = list || model.root;
+    for(var i=0;i<list.length;i++){
+      var b = list[i];
+      if(b.id===id) return { block:b, list:list, index:i };
+      if(b.type==='branch'){
+        var r1 = findBlock(id, b.yes); if(r1) return r1;
+        var r2 = findBlock(id, b.no); if(r2) return r2;
+      } else if(b.type==='loop'){
+        var r3 = findBlock(id, b.body); if(r3) return r3;
+      }
+    }
+    return null;
+  }
+
+  function getListById(listId){
+    if(listId==='root') return model.root;
+    var parts = listId.split(':');
+    var found = findBlock(parts[0]);
+    if(found) return found.block[parts[1]];
+    return null;
+  }
+
+  function collectDescendantLists(block){
+    var set = new Set();
+    (function rec(b){
+      if(b.type==='branch'){
+        set.add(b.yes); set.add(b.no);
+        b.yes.forEach(rec); b.no.forEach(rec);
+      } else if(b.type==='loop'){
+        set.add(b.body);
+        b.body.forEach(rec);
+      }
+    })(block);
+    return set;
+  }
+
+  function moveOrInsert(dropData, targetListId, insertIndex){
+    var targetList = getListById(targetListId);
+    if(!targetList) return;
+    if(dropData.kind==='palette'){
+      targetList.splice(insertIndex, 0, createDefaultBlock(dropData.blockType));
+    } else if(dropData.kind==='block'){
+      var found = findBlock(dropData.id);
+      if(!found) return;
+      var block = found.block, srcList = found.list;
+      if(isContainer(block.type)){
+        var forbidden = collectDescendantLists(block);
+        if(forbidden.has(targetList)) return;
+      }
+      var srcIndex = srcList.indexOf(block);
+      srcList.splice(srcIndex, 1);
+      var idx = insertIndex;
+      if(srcList===targetList && srcIndex < insertIndex) idx -= 1;
+      targetList.splice(idx, 0, block);
+    }
+    render();
+    saveModel();
+  }
+
+  function duplicateBlock(id){
+    var found = findBlock(id); if(!found) return;
+    var clone = cloneBlock(found.block);
+    found.list.splice(found.index+1, 0, clone);
+    render(); saveModel();
+  }
+  function collectAllIds(block, acc){
+    acc.push(block.id);
+    if(block.type==='branch'){
+      block.yes.forEach(function(b){ collectAllIds(b, acc); });
+      block.no.forEach(function(b){ collectAllIds(b, acc); });
+    } else if(block.type==='loop'){
+      block.body.forEach(function(b){ collectAllIds(b, acc); });
+    }
+    return acc;
+  }
+  function deleteBlock(id){
+    var found = findBlock(id); if(!found) return;
+    var removedIds = collectAllIds(found.block, []);
+    found.list.splice(found.index, 1);
+    model.connections = model.connections.filter(function(c){
+      return removedIds.indexOf(c.from)===-1 && removedIds.indexOf(c.to)===-1;
+    });
+    render(); saveModel();
+  }
+  function newConnId(){ return 'c_' + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+  /* ---------- persistence ----------
+     A robot cell is never just one program (main + several subprograms), so
+     the app manages a LIST of programs; `model` always points at whichever
+     one is active (see switchProgram) and existing code keeps mutating it
+     in place — it's a live reference into state.programs, not a copy. */
+  function getProgramById(id){
+    for(var i=0;i<state.programs.length;i++){ if(state.programs[i].id===id) return state.programs[i]; }
+    return null;
+  }
+  function loadState(){
+    try{
+      var raw = localStorage.getItem(PROGRAMS_STORAGE_KEY);
+      if(raw){
+        var parsed = JSON.parse(raw);
+        if(parsed && Array.isArray(parsed.programs) && parsed.programs.length){
+          parsed.programs.forEach(function(p){
+            if(!p.id) p.id = newProgramId();
+            if(!getVendor(p.vendor)) p.vendor = vendorList[0].id;
+            if(!Array.isArray(p.connections)) p.connections = [];
+            if(!Array.isArray(p.enabledApps)) p.enabledApps = [];
+          });
+          if(!parsed.programs.some(function(p){ return p.id===parsed.activeId; })){
+            parsed.activeId = parsed.programs[0].id;
+          }
+          return parsed;
+        }
+      }
+    }catch(e){}
+    try{
+      var legacyRaw = localStorage.getItem(LEGACY_FLOW_STORAGE_KEY);
+      if(legacyRaw){
+        var legacy = JSON.parse(legacyRaw);
+        if(legacy && Array.isArray(legacy.root)){
+          if(!getVendor(legacy.vendor)) legacy.vendor = vendorList[0].id;
+          if(!Array.isArray(legacy.connections)) legacy.connections = [];
+          if(!Array.isArray(legacy.enabledApps)) legacy.enabledApps = [];
+          legacy.id = newProgramId();
+          localStorage.removeItem(LEGACY_FLOW_STORAGE_KEY);
+          return { programs:[legacy], activeId:legacy.id };
+        }
+      }
+    }catch(e){}
+    var fresh = sampleProgram(vendorList[0].id);
+    fresh.id = newProgramId();
+    return { programs:[fresh], activeId:fresh.id, needsWelcome:true };
+  }
+  var saveTimer = null;
+  function scheduleSave(){ clearTimeout(saveTimer); saveTimer = setTimeout(saveModel, 400); }
+  function saveState(){
+    try{
+      localStorage.setItem(PROGRAMS_STORAGE_KEY, JSON.stringify(state));
+      var el = document.getElementById('saveStatus');
+      if(el) el.textContent = '自動保存 ・ ' + new Date().toLocaleTimeString('ja-JP');
+    }catch(e){}
+  }
+  function saveModel(){ saveState(); }
+
+  var state = loadState();
+  (function(){
+    var maxId = 0;
+    state.programs.forEach(function(p){
+      walk(p.root, function(b){
+        var n = parseInt(String(b.id).replace('b',''), 10);
+        if(!isNaN(n) && n>maxId) maxId = n;
+      });
+    });
+    idCounter = maxId+1;
+  })();
+  var model = getProgramById(state.activeId);
+
+  function switchProgram(id){
+    var p = getProgramById(id);
+    if(!p) return;
+    state.activeId = id;
+    model = p;
+    renderPalette();
+    render();
+    renderProgramTabs();
+    saveState();
+  }
+  function addProgram(){
+    var v = model.vendor;
+    var p = { id:newProgramId(), programName:'新しいプログラム', vendor:v, root:[], connections:[], enabledApps:[] };
+    state.programs.push(p);
+    switchProgram(p.id);
+  }
+  function deleteProgram(id){
+    if(state.programs.length<=1) return;
+    state.programs = state.programs.filter(function(p){ return p.id!==id; });
+    if(state.activeId===id){
+      state.activeId = state.programs[0].id;
+      model = state.programs[0];
+    }
+    renderPalette();
+    render();
+    renderProgramTabs();
+    saveState();
+  }
+
+  /* ---------- file export / import ----------
+     Everything in one file — a robot cell is never just one program, so
+     exporting only the active one would mean re-saving over and over.
+     Vendor and 用途 definitions are embedded in full (not just referenced
+     by id) so a file opened in a different browser/session still shows the
+     right notation even where that session never had them defined locally. */
+  var ioStatusTimer = null;
+  function showIoStatus(msg, isError){
+    var el = document.getElementById('ioStatus');
+    el.textContent = msg;
+    el.classList.toggle('is-error', !!isError);
+    clearTimeout(ioStatusTimer);
+    ioStatusTimer = setTimeout(function(){ el.textContent = ''; }, 5000);
+  }
+  function exportFilename(){
+    var d = new Date();
+    var pad = function(n){ return String(n).length<2 ? '0'+n : ''+n; };
+    return 'シーケンスベンチ_全プログラム_' + d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate()) + '.json';
+  }
+
+  function buildExportPayload(){
+    return {
+      seqbenchExport: 2,
+      exportedAt: new Date().toISOString(),
+      programs: JSON.parse(JSON.stringify(state.programs)),
+      vendors: JSON.parse(JSON.stringify(vendorList)),
+      apps: JSON.parse(JSON.stringify(appList))
+    };
+  }
+
+  /* Accepts either the current {programs, vendors, apps} shape or the
+     older single-program {program, vendorDef, appDefs} shape from an
+     earlier version of this export, so files saved before this change
+     still open correctly. Returns null if neither shape matches. */
+  function normalizeImportPayload(payload){
+    if(!payload) return null;
+    if(Array.isArray(payload.programs)){
+      return { programs:payload.programs, vendors:payload.vendors||[], apps:payload.apps||[] };
+    }
+    if(payload.program && Array.isArray(payload.program.root)){
+      return {
+        programs:[payload.program],
+        vendors: payload.vendorDef ? [payload.vendorDef] : [],
+        apps: payload.appDefs || []
+      };
+    }
+    return null;
+  }
+
+  function importBackup(payload){
+    var addedVendor = false;
+    (payload.vendors||[]).forEach(function(v){
+      if(v && v.id && !getVendor(v.id)){ vendorList.push(v); addedVendor = true; }
+    });
+    if(addedVendor){ saveVendors(); refreshVendorSelect(); }
+
+    var addedApp = false;
+    (payload.apps||[]).forEach(function(a){
+      if(a && a.id && !getApp(a.id)){ appList.push(a); addedApp = true; }
+    });
+    if(addedApp) saveApps();
+
+    var importedCount = 0, lastId = null;
+    (payload.programs||[]).forEach(function(p){
+      if(!p || !Array.isArray(p.root)) return;
+      remapProgramIds(p);
+      if(!getVendor(p.vendor)) p.vendor = vendorList[0].id;
+      if(!Array.isArray(p.connections)) p.connections = [];
+      state.programs.push(p);
+      lastId = p.id;
+      importedCount++;
+    });
+    if(lastId) switchProgram(lastId);
+    return importedCount;
+  }
+
+  function remapProgramIds(p){
+    var idMap = {};
+    function remapBlock(b){
+      var oldId = b.id;
+      b.id = newId();
+      idMap[oldId] = b.id;
+      if(b.type==='branch'){ b.yes.forEach(remapBlock); b.no.forEach(remapBlock); }
+      else if(b.type==='loop'){ b.body.forEach(remapBlock); }
+    }
+    (p.root||[]).forEach(remapBlock);
+    p.connections = (p.connections||[]).map(function(c){
+      return { id:newConnId(), from:idMap[c.from], to:idMap[c.to] };
+    }).filter(function(c){ return c.from && c.to; });
+    p.id = newProgramId();
+    if(!Array.isArray(p.enabledApps)) p.enabledApps = [];
+    return p;
+  }
+
+
+  /* ---------- welcome screen (per-project vendor pick) ----------
+     Shown only when there's genuinely nothing saved yet (fresh browser
+     profile) or when the user explicitly starts a new project — never on a
+     normal reload of an existing session, and never after importing a
+     file, since an imported file already carries its own per-program
+     vendor. Picking a vendor here just seeds the first program with it;
+     every program added afterward already inherits the active program's
+     vendor (see addProgram), so this is a one-time choice per project, not
+     a per-program nag. */
+  function renderWelcomeVendors(){
+    document.getElementById('welcomeVendorList').innerHTML = vendorList.map(function(v){
+      return '<button type="button" class="ghost-btn welcome-vendor-btn" data-vendor-id="'+v.id+'">'+esc(v.name)+'</button>';
+    }).join('');
+  }
+  function openWelcomeModal(){
+    renderWelcomeVendors();
+    document.getElementById('welcomeBackdrop').classList.add('open');
+    document.getElementById('welcomeModal').classList.add('open');
+  }
+  function closeWelcomeModal(){
+    document.getElementById('welcomeBackdrop').classList.remove('open');
+    document.getElementById('welcomeModal').classList.remove('open');
+  }
+  function finishWelcome(vendorId){
+    var fresh = sampleProgram(vendorId);
+    fresh.id = newProgramId();
+    state.programs = [fresh];
+    state.activeId = fresh.id;
+    model = fresh;
+    closeWelcomeModal();
+    renderPalette();
+    render();
+    renderProgramTabs();
+    saveState();
+  }
+  function startNewProject(){
+    if(!confirm('現在開いているプログラムはすべて閉じられます。先に「すべて保存」でファイルに書き出しておきたい場合はキャンセルしてください。\n\n新規プロジェクトを開始しますか？')) return;
+    openWelcomeModal();
+  }
+
+  /* ---------- code generation (draft) ----------
+     Turns the flow into readable draft program text per vendor's own
+     keyword notation. This is NOT a certified compiler for any controller:
+     move-instruction coordinates stay as placeholders (taught on-site), and
+     IF/WAIT/LOOP shapes are common, readable patterns rather than a
+     guaranteed match to every firmware's exact syntax. Goal is to remove
+     the manual retyping step, not to skip final on-site verification. */
+  function cgCommentPrefix(vendorId){ return vendorId==='fanuc' ? ';' : "'"; }
+
+  function cgBuildAppLookup(program){
+    var lookup = {};
+    (program.enabledApps||[]).forEach(function(appId){
+      var app = getApp(appId);
+      if(!app) return;
+      app.instructions.forEach(function(ins){ lookup[ins.label] = ins.value; });
+    });
+    return lookup;
+  }
+
+  function CgCtx(){ this.lines = []; }
+  CgCtx.prototype.add = function(text, comment, indent){
+    var line = '    '.repeat(indent||0) + text;
+    if(comment) line += '  ; ' + comment;
+    this.lines.push(line);
+  };
+
+  function cgRenderMove(b, vendorId, ctx, indent){
+    var p = b.params;
+    var line = ((p.motionType||'') + ' ' + (p.position||'') + ' ' + (p.speed||'')).trim();
+    ctx.add(line, p.note, indent);
+  }
+  function cgRenderWait(b, vendorId, ctx, indent){
+    var p = b.params;
+    if(vendorId==='fanuc') ctx.add('WAIT ' + (p.duration||''), p.note, indent);
+    else ctx.add('TIMER T=' + (p.duration||''), p.note, indent);
+  }
+  function cgRenderHandshake(b, vendorId, ctx, indent){
+    var p = b.params;
+    if(vendorId==='fanuc'){
+      ctx.add((p.outSignal||'') + '=' + (p.outState||'ON'), p.note, indent);
+      var lbl = 'LBL_' + b.id + '_TMO';
+      ctx.add('WAIT ' + (p.inSignal||'') + '=' + (p.inState||'ON') + ' TIMEOUT,' + lbl,
+        'timeout ' + (p.timeout||'') + ' (要:タイムアウト処理を' + lbl + 'に実装)', indent);
+    } else {
+      ctx.add('DOUT ' + (p.outSignal||'') + ' ' + (p.outState||'ON'), p.note, indent);
+      ctx.add('WAIT ' + (p.inSignal||'') + '=' + (p.inState||'ON') + ' T=' + (p.timeout||''), null, indent);
+    }
+  }
+  function cgRenderCalc(b, vendorId, ctx, indent){
+    var p = b.params;
+    ctx.add((p.target||'') + ' = ' + (p.expression||''), p.note, indent);
+  }
+  function cgRenderLabel(b, vendorId, ctx, indent){
+    var p = b.params;
+    ctx.add(p.name||'', p.note, indent);
+  }
+  function cgRenderJump(b, vendorId, ctx, indent, vendor){
+    var p = b.params;
+    var prefix = (vendor && vendor.keywords && vendor.keywords.jumpPrefix) || 'JMP ';
+    ctx.add(prefix + (p.target||''), p.note, indent);
+  }
+  function cgRenderSubroutine(b, vendorId, ctx, indent, vendor){
+    var p = b.params;
+    var prefix = (vendor && vendor.keywords && vendor.keywords.callPrefix) || 'CALL ';
+    ctx.add(prefix + (p.name||''), p.note, indent);
+  }
+  function cgRenderMultitask(b, vendorId, ctx, indent, vendor){
+    var p = b.params;
+    var action = p.action||'';
+    var target = p.target||'';
+    if(action.indexOf('開始')>-1 || action.toLowerCase().indexOf('start')>-1){
+      var prefix = (vendor && vendor.keywords && vendor.keywords.taskPrefix) || 'RUN ';
+      ctx.add(prefix + target, p.note, indent);
+    } else {
+      ctx.add('STOP ' + target, ((p.note||'') + ' (要:停止命令の実機構文を確認)').trim(), indent);
+    }
+  }
+  function cgRenderSpecial(b, vendorId, ctx, indent, appLookup){
+    var p = b.params;
+    var kind = p.kind||'';
+    var value = Object.prototype.hasOwnProperty.call(appLookup, kind) ? appLookup[kind] : kind;
+    var target = p.target||'';
+    var line = (value + ' ' + target).trim();
+    ctx.add(line, p.note, indent);
+  }
+  function cgRenderBranch(b, vendorId, ctx, indent, vendor, appLookup){
+    var p = b.params;
+    var cond = p.condition||'';
+    if(vendorId==='yaskawa'){
+      ctx.add('IF ' + cond + ' THEN', p.note, indent);
+      cgRenderList(b.yes, vendorId, ctx, indent+1, vendor, appLookup);
+      ctx.add('ELSE', null, indent);
+      cgRenderList(b.no, vendorId, ctx, indent+1, vendor, appLookup);
+      ctx.add('ENDIF', null, indent);
+    } else {
+      var yesLbl = 'LBL_' + b.id + '_YES';
+      var endLbl = 'LBL_' + b.id + '_END';
+      ctx.add('IF ' + cond + ' ,JMP ' + yesLbl, p.note, indent);
+      cgRenderList(b.no, vendorId, ctx, indent, vendor, appLookup);
+      ctx.add('JMP ' + endLbl, null, indent);
+      ctx.add(yesLbl, null, indent);
+      cgRenderList(b.yes, vendorId, ctx, indent, vendor, appLookup);
+      ctx.add(endLbl, null, indent);
+    }
+  }
+  function cgRenderLoop(b, vendorId, ctx, indent, vendor, appLookup){
+    var p = b.params;
+    var topLbl = 'LBL_' + b.id + '_LOOP';
+    ctx.add(topLbl, p.note, indent);
+    cgRenderList(b.body||[], vendorId, ctx, indent, vendor, appLookup);
+    ctx.add('JMP ' + topLbl, 'ループ条件: ' + (p.condition||'') + ' (終了条件/回数は要現地調整)', indent);
+  }
+  function cgRenderList(blocks, vendorId, ctx, indent, vendor, appLookup){
+    (blocks||[]).forEach(function(b){
+      switch(b.type){
+        case 'move': return cgRenderMove(b, vendorId, ctx, indent);
+        case 'wait': return cgRenderWait(b, vendorId, ctx, indent);
+        case 'handshake': return cgRenderHandshake(b, vendorId, ctx, indent);
+        case 'calc': return cgRenderCalc(b, vendorId, ctx, indent);
+        case 'label': return cgRenderLabel(b, vendorId, ctx, indent);
+        case 'jump': return cgRenderJump(b, vendorId, ctx, indent, vendor);
+        case 'subroutine': return cgRenderSubroutine(b, vendorId, ctx, indent, vendor);
+        case 'multitask': return cgRenderMultitask(b, vendorId, ctx, indent, vendor);
+        case 'raw': return ctx.add(b.params.text||'', b.params.note, indent);
+        case 'instruction': return ctx.add(composeInstructionLine(vendor, b.params), b.params.note, indent);
+        case 'special': return cgRenderSpecial(b, vendorId, ctx, indent, appLookup);
+        case 'branch': return cgRenderBranch(b, vendorId, ctx, indent, vendor, appLookup);
+        case 'loop': return cgRenderLoop(b, vendorId, ctx, indent, vendor, appLookup);
+        default: return ctx.add('; 未対応ブロック種別: ' + b.type, null, indent);
+      }
+    });
+  }
+  function generateProgramText(program){
+    var vendorId = program.vendor;
+    var vendor = getVendor(vendorId);
+    var appLookup = cgBuildAppLookup(program);
+    var ctx = new CgCtx();
+    var cp = cgCommentPrefix(vendorId);
+    ctx.add(cp + ' Program: ' + (program.programName||'') + '  (vendor: ' + (vendor?vendor.name:vendorId) + ')');
+    ctx.add(cp + ' ※移動命令の座標は現場教示前提の下書きです');
+    cgRenderList(program.root, vendorId, ctx, 0, vendor, appLookup);
+    return ctx.lines.join('\n');
+  }
+
+  /* ---------- program-text import (revision reflow) ----------
+     Reads back a program file that started as our draft and was then
+     taught/edited on the real pendant, and replaces the CURRENT program's
+     flow with it — so a field revision can be reflected in the design flow
+     instead of the flow silently drifting out of date. This is a FLAT
+     import on purpose: it does not attempt to reconstruct nested branch/
+     loop structure from IF/JMP or IF/THEN/ELSE/WHILE text (that's a much
+     harder, decompiler-shaped problem), so those lines — along with
+     anything else it doesn't recognize — are kept verbatim as a `raw`
+     block rather than dropped, so nothing is ever silently lost. Move/
+     wait/handshake/calc/label/jump/subroutine/multitask lines are
+     recognized somewhat loosely (real syntax varies: FANUC "J"/"L" vs. this
+     app's own draft tokens "PTP"/"LIN", Yaskawa "T=" vs. FANUC "TIMEOUT,"
+     timeouts, etc.) since the text may be genuine controller syntax, not
+     just our own generator's output. */
+  function impSplitComment(line){
+    for(var i=0;i<line.length;i++){
+      if(line[i]===';' || line[i]==="'"){ return [line.slice(0,i).trim(), line.slice(i+1).trim()]; }
+    }
+    return [line.trim(), ''];
+  }
+  function impLooksLikeLabel(code){
+    return /^\*\S+$/.test(code) || /^LBL(\[\d+\]|_\S+)?:?$/i.test(code);
+  }
+  function impLabelName(code){ return code.replace(/:$/, ''); }
+  function impMatchJump(code){
+    var m = code.match(/^(?:JMP|JUMP)\s+(.+)$/i);
+    return m ? m[1].trim() : null;
+  }
+  function impMatchCall(code){
+    var m = code.match(/^CALL\s+JOB\s*:\s*(.+)$/i) || code.match(/^CALL\s*:?\s*(.+)$/i);
+    return m ? m[1].trim() : null;
+  }
+  function impMatchTask(code){
+    var m = code.match(/^(?:RUN|START)\s+(.+)$/i);
+    if(m) return { action:'開始', target:m[1].trim() };
+    m = code.match(/^STOP\s+(.+)$/i);
+    if(m) return { action:'停止', target:m[1].trim() };
+    return null;
+  }
+  function impMatchWaitPlain(code){
+    var m = code.match(/^WAIT\s+([^\s=]+)$/i);
+    if(m) return m[1];
+    m = code.match(/^TIMER\s+T\s*=\s*(.+)$/i);
+    return m ? m[1] : null;
+  }
+  function impMatchOutSet(code){
+    var m = code.match(/^(\S+)\s*=\s*(ON|OFF)$/i);
+    if(m) return { signal:m[1], state:m[2].toUpperCase() };
+    m = code.match(/^DOUT\s+(\S+)\s+(ON|OFF)$/i);
+    return m ? { signal:m[1], state:m[2].toUpperCase() } : null;
+  }
+  function impMatchWaitSignal(code){
+    var m = code.match(/^WAIT\s+(\S+?)\s*=\s*(ON|OFF)\s+TIMEOUT\s*,\s*(\S+)$/i);
+    if(m) return { signal:m[1], state:m[2].toUpperCase(), timeout:'', timeoutNote:'タイムアウト時 '+m[3]+' へ分岐（実機の秒数は要確認）' };
+    m = code.match(/^WAIT\s+(\S+?)\s*=\s*(ON|OFF)\s+T\s*=\s*(\S+)$/i);
+    if(m) return { signal:m[1], state:m[2].toUpperCase(), timeout:m[3] };
+    m = code.match(/^WAIT\s+(\S+?)\s*=\s*(ON|OFF)$/i);
+    return m ? { signal:m[1], state:m[2].toUpperCase(), timeout:'' } : null;
+  }
+  function impMatchAssign(code){
+    var m = code.match(/^(\S+)\s*=\s*(.+)$/);
+    if(!m || /^(ON|OFF)$/i.test(m[2].trim())) return null;
+    return { target:m[1].trim(), expression:m[2].trim() };
+  }
+  function impMatchMove(code){
+    var tokens = code.split(/\s+/);
+    if(tokens.length<2 || !/^[A-Za-z]{1,6}$/.test(tokens[0])) return null;
+    if(/^(WAIT|CALL|JMP|JUMP|RUN|START|STOP|TIMER|DOUT|IF|THEN|ELSE|ENDIF|LBL)$/i.test(tokens[0])) return null;
+    if(!/[\[\]0-9]/.test(tokens[1])) return null;
+    return { motionType:tokens[0], position:tokens[1], speed:tokens.slice(2).join(' ') };
+  }
+  function impGuessRegisterKind(vendor, target){
+    var skeleton = function(s){ return (s||'').replace(/[\d\[\]]/g,'').toUpperCase(); };
+    var t = skeleton(target);
+    if(t){
+      for(var i=0;i<vendor.registers.length;i++){
+        if(skeleton(vendor.registers[i].placeholder)===t) return vendor.registers[i].label;
+      }
+    }
+    return vendor.registers[0].label;
+  }
+  function importProgramText(vendor, text){
+    var lines = text.replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n');
+    var labelNames = {};
+    lines.forEach(function(line){
+      var code = impSplitComment(line)[0];
+      if(code && impLooksLikeLabel(code)) labelNames[impLabelName(code)] = true;
+    });
+    var blocks = [], recognizedCount = 0, rawCount = 0;
+    function pushRaw(originalLine){
+      if(!originalLine.trim()) return;
+      blocks.push(mkBlock('raw', { text: originalLine.trim(), note:'' }));
+      rawCount++;
+    }
+    var i = 0;
+    while(i < lines.length){
+      var original = lines[i];
+      var parts = impSplitComment(original);
+      var code = parts[0], note = parts[1];
+      if(!code){
+        var isOwnHeader = note && (/^Program:.*\(vendor:/.test(note) || note==='※移動命令の座標は現場教示前提の下書きです');
+        if(note && !isOwnHeader) pushRaw(original);
+        i++; continue;
+      }
+      if(impLooksLikeLabel(code)){
+        blocks.push(mkBlock('label', { name: impLabelName(code), note: note })); recognizedCount++; i++; continue;
+      }
+      var jumpTarget = impMatchJump(code);
+      if(jumpTarget !== null){
+        blocks.push(mkBlock('jump', { targetType: labelNames[jumpTarget] ? 'ラベル' : 'プログラム', target: jumpTarget, note: note }));
+        recognizedCount++; i++; continue;
+      }
+      var callTarget = impMatchCall(code);
+      if(callTarget !== null){
+        blocks.push(mkBlock('subroutine', { name: callTarget, note: note })); recognizedCount++; i++; continue;
+      }
+      var task = impMatchTask(code);
+      if(task){
+        blocks.push(mkBlock('multitask', { action: task.action, target: task.target, note: note })); recognizedCount++; i++; continue;
+      }
+      var waitDur = impMatchWaitPlain(code);
+      if(waitDur !== null){
+        blocks.push(mkBlock('wait', { duration: waitDur, note: note })); recognizedCount++; i++; continue;
+      }
+      var outSet = impMatchOutSet(code);
+      if(outSet){
+        var nextIdx = i+1;
+        while(nextIdx<lines.length){
+          var np = impSplitComment(lines[nextIdx]);
+          if(np[0] || np[1]) break;
+          nextIdx++;
+        }
+        var nextCode = nextIdx<lines.length ? impSplitComment(lines[nextIdx])[0] : '';
+        var waitSig = nextCode ? impMatchWaitSignal(nextCode) : null;
+        if(waitSig){
+          var hsNote = note || '';
+          if(waitSig.timeoutNote) hsNote = (hsNote ? hsNote+' / ' : '') + waitSig.timeoutNote;
+          blocks.push(mkBlock('handshake', {
+            outSignal: outSet.signal, outState: outSet.state,
+            inSignal: waitSig.signal, inState: waitSig.state,
+            timeout: waitSig.timeout || '', note: hsNote
+          }));
+          recognizedCount += 2; i = nextIdx+1; continue;
+        }
+        pushRaw(original); i++; continue;
+      }
+      var assign = impMatchAssign(code);
+      if(assign){
+        blocks.push(mkBlock('calc', { kind: impGuessRegisterKind(vendor, assign.target), target: assign.target, expression: assign.expression, note: note }));
+        recognizedCount++; i++; continue;
+      }
+      var move = impMatchMove(code);
+      if(move){
+        blocks.push(mkBlock('move', { motionType: move.motionType, position: move.position, speed: move.speed, note: note }));
+        recognizedCount++; i++; continue;
+      }
+      pushRaw(original); i++;
+    }
+    var labelBlockByName = {};
+    blocks.forEach(function(b){ if(b.type==='label') labelBlockByName[b.params.name] = b; });
+    var connections = [];
+    blocks.forEach(function(b){
+      if(b.type==='jump' && b.params.targetType==='ラベル' && labelBlockByName[b.params.target]){
+        connections.push({ id:newConnId(), from:b.id, to:labelBlockByName[b.params.target].id });
+      }
+    });
+    return { blocks:blocks, connections:connections, recognizedCount:recognizedCount, rawCount:rawCount };
+  }
+
+  /* ---------- preview text ---------- */
+  function previewText(b){
+    var p = b.params;
+    switch(b.type){
+      case 'move': return '[' + (p.motionType||'PTP') + '] ' + (p.position||'') + '　速度 ' + (p.speed||'');
+      case 'handshake': return (p.outSignal||'') + '=' + (p.outState||'') + '  →  待機 ' + (p.inSignal||'') + '=' + (p.inState||'') + '（' + (p.timeout||'') + '）';
+      case 'calc': return '[' + (p.kind||'') + '] ' + (p.target||'') + ' = ' + (p.expression||'');
+      case 'special': return '[' + (p.kind||'') + ']' + (p.target ? ' ' + p.target : '');
+      case 'branch': return 'IF  ' + (p.condition||'');
+      case 'loop': return 'ループ  ' + (p.condition||'');
+      case 'jump': return currentVendor().keywords.jumpPrefix + (p.target||'');
+      case 'label': return p.name||'';
+      case 'wait': return (p.duration||'');
+      case 'subroutine': return currentVendor().keywords.callPrefix + (p.name||'');
+      case 'multitask': return currentVendor().keywords.taskPrefix + '[' + (p.action||'開始') + '] ' + (p.target||'');
+      case 'raw': return p.text||'';
+      case 'instruction': return composeInstructionLine(currentVendor(), p) || '（未設定）';
+    }
+    return '';
+  }
+
+  function updatePreview(block){
+    var span = document.querySelector('[data-preview-for="'+block.id+'"]');
+    if(span) span.textContent = previewText(block);
+  }
+
+  /* ---------- render ---------- */
+  /* ---------- composable "instruction" block ----------
+     Rather than one fixed template per whole instruction line, an
+     instruction block picks a BASE instruction from a vendor category and
+     optionally attaches one or more MODIFIER instructions from a
+     'modifier'-kind category (e.g. Yaskawa's 命令につく命令) — each
+     modifier's own vendor-configured attachPosition (before/after) decides
+     where it lands relative to the base when rendered. Placeholders inside
+     a registered instruction's text are written as {name}; picking that
+     instruction shows one labeled input per unique {name} found. */
+  function templatePlaceholders(template){
+    var names = [], seen = {};
+    String(template||'').replace(/\{([^}]+)\}/g, function(_, name){
+      if(!seen[name]){ seen[name] = true; names.push(name); }
+      return '';
+    });
+    return names;
+  }
+  function fillTemplate(template, values){
+    return String(template||'').replace(/\{([^}]+)\}/g, function(_, name){
+      return (values && values[name]!==undefined) ? values[name] : '';
+    });
+  }
+  function findCategoryByName(vendor, name){
+    return (vendor && vendor.categories || []).filter(function(c){ return c.name===name; })[0] || null;
+  }
+  function findInstructionByLabel(category, label){
+    return category ? (category.instructions||[]).filter(function(i){ return i.label===label; })[0] || null : null;
+  }
+  function composeInstructionLine(vendor, p){
+    var baseCat = findCategoryByName(vendor, p.categoryName);
+    var baseIns = findInstructionByLabel(baseCat, p.instructionLabel);
+    var baseText = baseIns ? fillTemplate(baseIns.value, p.values) : '';
+    var before = [], after = [];
+    (p.modifiers||[]).forEach(function(mod){
+      var modCat = findCategoryByName(vendor, mod.categoryName);
+      var modIns = findInstructionByLabel(modCat, mod.instructionLabel);
+      if(!modIns) return;
+      var text = fillTemplate(modIns.value, mod.values);
+      if(modCat && modCat.attachPosition==='before') before.push(text); else after.push(text);
+    });
+    return before.concat([baseText]).concat(after).filter(Boolean).join(' ');
+  }
+  function categoryOptionsHtml(cats, selected){
+    return '<option value="">選択してください</option>' + cats.map(function(c){
+      return '<option value="'+esc(c.name)+'"'+(c.name===selected?' selected':'')+'>'+esc(c.name)+'</option>';
+    }).join('');
+  }
+  function instructionOptionsHtml(category, selected){
+    if(!category) return '<option value="">先にカテゴリを選択</option>';
+    return '<option value="">選択してください</option>' + (category.instructions||[]).map(function(ins){
+      return '<option value="'+esc(ins.label)+'"'+(ins.label===selected?' selected':'')+'>'+esc(ins.label)+'</option>';
+    }).join('');
+  }
+  function instrValueInputsHtml(b, role, modIndex, template, values){
+    var names = templatePlaceholders(template);
+    if(!names.length) return '';
+    return '<div class="instr-values">' + names.map(function(name){
+      var attr = 'data-instr-role="'+role+'" data-id="'+b.id+'" data-placeholder-name="'+esc(name)+'"' +
+        (modIndex!==undefined ? ' data-mod-index="'+modIndex+'"' : '');
+      return '<label class="field"><span>'+esc(name)+'</span><input type="text" '+attr+' value="'+esc((values&&values[name])||'')+'"></label>';
+    }).join('') + '</div>';
+  }
+  function renderInstructionParams(b){
+    var p = b.params;
+    var vendor = currentVendor();
+    var baseCats = (vendor.categories||[]).filter(function(c){ return c.kind!=='modifier'; });
+    var baseCat = findCategoryByName(vendor, p.categoryName);
+    var baseIns = findInstructionByLabel(baseCat, p.instructionLabel);
+    var modCatsAll = (vendor.categories||[]).filter(function(c){ return c.kind==='modifier'; });
+    var applicableModCats = modCatsAll.filter(function(c){
+      return c.appliesToAll || (p.categoryName && (c.appliesTo||[]).indexOf(p.categoryName)>-1);
+    });
+
+    var html = '<div class="instr-base">';
+    html += '<div class="instr-row">';
+    html += '<label class="field"><span>カテゴリ</span><select data-instr-role="baseCategory" data-id="'+b.id+'">'+categoryOptionsHtml(baseCats, p.categoryName)+'</select></label>';
+    html += '<label class="field"><span>命令</span><select data-instr-role="baseInstruction" data-id="'+b.id+'"'+(!baseCat?' disabled':'')+'>'+instructionOptionsHtml(baseCat, p.instructionLabel)+'</select></label>';
+    html += '</div>';
+    if(baseIns) html += instrValueInputsHtml(b, 'baseValue', undefined, baseIns.value, p.values);
+    html += '</div>';
+
+    html += '<div class="instr-modifiers">';
+    (p.modifiers||[]).forEach(function(mod, midx){
+      var modCat = findCategoryByName(vendor, mod.categoryName);
+      var modIns = findInstructionByLabel(modCat, mod.instructionLabel);
+      html += '<div class="instr-modifier" data-mod-index="'+midx+'">';
+      html += '<div class="instr-row">';
+      html += '<label class="field"><span>付加命令カテゴリ</span><select data-instr-role="modCategory" data-id="'+b.id+'" data-mod-index="'+midx+'">'+categoryOptionsHtml(applicableModCats, mod.categoryName)+'</select></label>';
+      html += '<label class="field"><span>付加命令</span><select data-instr-role="modInstruction" data-id="'+b.id+'" data-mod-index="'+midx+'"'+(!modCat?' disabled':'')+'>'+instructionOptionsHtml(modCat, mod.instructionLabel)+'</select></label>';
+      html += '<button type="button" class="icon-btn" data-instr-role="deleteModifier" data-id="'+b.id+'" data-mod-index="'+midx+'" aria-label="削除">✕</button>';
+      html += '</div>';
+      if(modIns) html += instrValueInputsHtml(b, 'modValue', midx, modIns.value, mod.values);
+      html += '</div>';
+    });
+    html += '<button type="button" class="instr-add-btn" data-instr-role="addModifier" data-id="'+b.id+'">＋ 付加命令を追加</button>';
+    html += '</div>';
+    return html;
+  }
+
+  function paramsForm(b){
+    var p = b.params, f = [];
+    if(b.type==='instruction'){
+      return '<div class="block-params instruction-params">' + renderInstructionParams(b) +
+        field('メモ','note', inputHtml(b.id,'note',p.note), true) + '</div>';
+    }
+    if(b.type==='move'){
+      f.push(field('動作種別','motionType', selectHtml(b.id,'motionType', motionTypeOptions(), p.motionType)));
+      f.push(field('位置', 'position', inputHtml(b.id,'position',p.position)));
+      f.push(field('速度', 'speed', inputHtml(b.id,'speed',p.speed)));
+    } else if(b.type==='handshake'){
+      f.push(field('出力信号','outSignal', inputHtml(b.id,'outSignal',p.outSignal)));
+      f.push(field('出力状態','outState', selectHtml(b.id,'outState',['ON','OFF'], p.outState)));
+      f.push(field('入力信号','inSignal', inputHtml(b.id,'inSignal',p.inSignal)));
+      f.push(field('入力状態','inState', selectHtml(b.id,'inState',['ON','OFF'], p.inState)));
+      f.push(field('タイムアウト','timeout', inputHtml(b.id,'timeout',p.timeout)));
+    } else if(b.type==='branch'){
+      f.push(field('条件式','condition', inputHtml(b.id,'condition',p.condition), true));
+    } else if(b.type==='loop'){
+      f.push(field('条件／回数','condition', inputHtml(b.id,'condition',p.condition), true));
+    } else if(b.type==='special'){
+      f.push(field('種別','kind', selectHtml(b.id,'kind', specialInstructionOptions(p.kind), p.kind)));
+      f.push(field('設定値','target', inputHtml(b.id,'target',p.target)));
+    } else if(b.type==='calc'){
+      f.push(field('対象種別','kind', selectHtml(b.id,'kind', registerCategoryOptions(), p.kind)));
+      f.push(field('代入先','target', inputHtml(b.id,'target',p.target)));
+      f.push(field('計算式','expression', inputHtml(b.id,'expression',p.expression), true));
+    } else if(b.type==='jump'){
+      f.push(field('対象種別','targetType', selectHtml(b.id,'targetType',['ラベル','プログラム'], p.targetType)));
+      var jumpList = p.targetType==='プログラム' ? 'programNameList' : 'labelNameList';
+      f.push(field('ジャンプ先','target', '<input type="text" data-id="'+b.id+'" data-field="target" value="'+esc(p.target)+'" list="'+jumpList+'">'));
+    } else if(b.type==='label'){
+      f.push(field('ラベル名','name', inputHtml(b.id,'name',p.name)));
+    } else if(b.type==='wait'){
+      f.push(field('時間','duration', inputHtml(b.id,'duration',p.duration)));
+    } else if(b.type==='subroutine'){
+      f.push(field('プログラム名','name', '<input type="text" data-id="'+b.id+'" data-field="name" value="'+esc(p.name)+'" list="programNameList">'));
+    } else if(b.type==='multitask'){
+      f.push(field('動作','action', selectHtml(b.id,'action',['開始','停止'], p.action)));
+      f.push(field('プログラム名','target', '<input type="text" data-id="'+b.id+'" data-field="target" value="'+esc(p.target)+'" list="programNameList">'));
+    } else if(b.type==='raw'){
+      f.push(field('内容','text', inputHtml(b.id,'text',p.text), true));
+    }
+    /* 'instruction' returns earlier above; never reaches here */
+    f.push(field('メモ','note', inputHtml(b.id,'note',p.note), true));
+    return '<div class="block-params">' + f.join('') + '</div>';
+  }
+  function field(label, name, inputHtml, wide){
+    return '<label class="field'+(wide?' wide':'')+'"><span>'+esc(label)+'</span>'+inputHtml+'</label>';
+  }
+  function inputHtml(id, fieldName, val){
+    return '<input type="text" data-id="'+id+'" data-field="'+fieldName+'" value="'+esc(val)+'">';
+  }
+  function selectHtml(id, fieldName, options, val){
+    var opts = options.map(function(o){ return '<option value="'+o+'"'+(o===val?' selected':'')+'>'+o+'</option>'; }).join('');
+    return '<select data-id="'+id+'" data-field="'+fieldName+'">'+opts+'</select>';
+  }
+
+  function renderBlock(b){
+    var expanded = !b.collapsed;
+    var html = '<div class="block-item'+(expanded?' is-expanded':'')+'" data-id="'+b.id+'" data-type="'+b.type+'" style="--type-color:var(--'+b.type+')">';
+    html += '<div class="block-card">';
+    html += '<div class="block-drag-handle" aria-hidden="true">⋮⋮</div>';
+    html += '<div class="block-icon">'+icon(b.type)+'</div>';
+    html += '<div class="block-main">';
+    html += '<div class="block-titlerow">';
+    html += '<span class="block-title">'+TYPE_LABEL[b.type]+'</span>';
+    html += '<span class="block-preview mono" data-preview-for="'+b.id+'">'+esc(previewText(b))+'</span>';
+    html += '</div>';
+    html += paramsForm(b);
+    html += '</div>';
+    html += '<div class="block-actions">';
+    html += '<button type="button" class="icon-btn js-toggle" data-id="'+b.id+'" aria-label="詳細を開閉">﹀</button>';
+    html += '<button type="button" class="icon-btn js-duplicate" data-id="'+b.id+'" aria-label="複製">⧉</button>';
+    html += '<button type="button" class="icon-btn js-delete" data-id="'+b.id+'" aria-label="削除">✕</button>';
+    html += '</div>';
+    html += '<div class="connector-handle" data-id="'+b.id+'" title="ドラッグして矢印を作成" aria-label="矢印を作成"></div>';
+    html += '</div>';
+    if(b.type==='branch'){
+      html += '<div class="branch-children">';
+      html += '<div class="branch-branch"><div class="branch-label yes">YES</div>'+renderList(b.yes, b.id+':yes')+'</div>';
+      html += '<div class="branch-branch"><div class="branch-label no">NO</div>'+renderList(b.no, b.id+':no')+'</div>';
+      html += '</div>';
+    } else if(b.type==='loop'){
+      html += '<div class="loop-body">'+renderList(b.body, b.id+':body')+'</div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function renderList(list, listId){
+    var html = '<div class="block-list" data-list-id="'+listId+'">';
+    html += list.map(renderBlock).join('');
+    html += '<button type="button" class="add-btn" data-add-target="'+listId+'">＋ ブロックを追加</button>';
+    html += '</div>';
+    return html;
+  }
+
+  /* "特殊命令" only shows up once at least one 用途 is enabled for the
+     active program — otherwise it's a dead dropdown with nothing to pick. */
+  function activeTypeOrder(){
+    var hasApps = model.enabledApps && model.enabledApps.length>0;
+    return orderedTypes().filter(function(t){ return t!=='special' || hasApps; });
+  }
+
+  function renderPalette(){
+    var html = activeTypeOrder().map(function(t){
+      return '<div class="palette-item" data-type="'+t+'" style="--type-color:var(--'+t+')">'+
+        '<div class="palette-drag-handle" data-type="'+t+'" title="ドラッグして並び替え" aria-hidden="true">⋮⋮</div>'+
+        '<div class="palette-icon">'+icon(t)+'</div>'+
+        '<div><div class="palette-text-title">'+TYPE_LABEL[t]+'</div><div class="palette-text-desc">'+TYPE_DESC[t]+'</div></div>'+
+      '</div>';
+    }).join('');
+    document.getElementById('palette').innerHTML = html;
+  }
+
+  function render(){
+    document.getElementById('canvas').innerHTML = renderList(model.root, 'root');
+    var nameInput = document.getElementById('programNameInput');
+    if(document.activeElement !== nameInput) nameInput.value = model.programName;
+    var vendorSelect = document.getElementById('vendorSelect');
+    if(vendorSelect && document.activeElement !== vendorSelect) vendorSelect.value = model.vendor;
+    refreshLabelNameList();
+    refreshAppsSelectLabel();
+    renderConnections();
+  }
+
+  function refreshLabelNameList(){
+    var names = [];
+    walk(model.root, function(b){ if(b.type==='label' && b.params.name) names.push(b.params.name); });
+    document.getElementById('labelNameList').innerHTML = names.map(function(n){ return '<option value="'+esc(n)+'">'; }).join('');
+  }
+
+  function refreshVendorSelect(){
+    var sel = document.getElementById('vendorSelect');
+    sel.innerHTML = vendorList.map(function(v){
+      return '<option value="'+v.id+'"'+(v.id===model.vendor?' selected':'')+'>'+esc(v.name)+'</option>';
+    }).join('');
+  }
+
+  function renderProgramTabs(){
+    var el = document.getElementById('programTabs');
+    var html = state.programs.map(function(p){
+      return '<button type="button" class="program-tab'+(p.id===state.activeId?' is-active':'')+'" data-program-id="'+p.id+'">'+
+        '<span class="program-tab-name">'+esc(p.programName||'無題')+'</span>'+
+        '<span class="program-tab-close js-delete-program" data-program-id="'+p.id+'" aria-label="削除"'+
+          (state.programs.length<=1?' style="visibility:hidden"':'')+'>✕</span>'+
+      '</button>';
+    }).join('');
+    html += '<button type="button" class="program-tab-add" id="addProgramBtn" aria-label="新規プログラム">＋</button>';
+    el.innerHTML = html;
+    refreshProgramNameList();
+  }
+  function refreshProgramNameList(){
+    var dl = document.getElementById('programNameList');
+    dl.innerHTML = state.programs.map(function(p){ return '<option value="'+esc(p.programName)+'">'; }).join('');
+  }
+
+  /* ---------- add menu ---------- */
+  var addMenuTarget = null;
+  function openAddMenu(btn){
+    addMenuTarget = btn.dataset.addTarget;
+    var menu = document.getElementById('addMenu');
+    menu.innerHTML = activeTypeOrder().map(function(t){
+      return '<button type="button" class="add-menu-item" data-type="'+t+'">'+
+        '<span class="block-icon" style="--type-color:var(--'+t+')">'+icon(t)+'</span>'+TYPE_LABEL[t]+'</button>';
+    }).join('');
+    var r = btn.getBoundingClientRect();
+    menu.style.left = Math.round(r.left) + 'px';
+    menu.style.top = Math.round(r.bottom + 6) + 'px';
+    menu.classList.add('open');
+  }
+  function closeAddMenu(){ document.getElementById('addMenu').classList.remove('open'); addMenuTarget = null; }
+
+  /* ---------- vendor settings modal ----------
+     Split into a vendor picker (left) + one vendor's detail page (right),
+     rather than every vendor's full card stacked in one scroll — each
+     maker's keywords/registers/instruction categories are its own page. */
+  function vfield(label, path, val, wide){
+    return '<label class="field'+(wide?' wide':'')+'"><span>'+esc(label)+'</span>'+
+      '<input type="text" data-vpath="'+path+'" value="'+esc(val)+'"></label>';
+  }
+  var vendorModalSelectedId = null;
+  function ensureVendorModalSelection(){
+    if(!vendorModalSelectedId || !getVendor(vendorModalSelectedId)){
+      vendorModalSelectedId = vendorList.length ? vendorList[0].id : null;
+    }
+  }
+  function renderVendorNav(){
+    return vendorList.map(function(v){
+      return '<button type="button" class="vendor-nav-item'+(v.id===vendorModalSelectedId?' is-active':'')+'" data-vendor-id="'+v.id+'">'+
+        '<span class="vendor-nav-name">'+esc(v.name)+'</span>'+
+        '<span class="vendor-nav-delete js-vendor-delete" data-vendor-id="'+v.id+'"'+(vendorList.length<=1?' style="visibility:hidden"':'')+' aria-label="削除">✕</span>'+
+      '</button>';
+    }).join('');
+  }
+  function renderVendorDetail(v){
+    if(!v) return '<div class="apps-popover-empty">メーカーがありません</div>';
+    return '<div class="vendor-card" data-vendor-id="'+v.id+'">'+
+        '<div class="vendor-card-head">'+
+          '<input type="text" class="vendor-name-input" data-vfield="name" value="'+esc(v.name)+'" placeholder="メーカー名">'+
+        '</div>'+
+        '<div class="vendor-card-grid">'+
+          KEYWORD_DEFS.map(function(def){
+            return vfield(def.label, 'keywords.'+def.id, v.keywords[def.id], def.wide);
+          }).join('')+
+        '</div>'+
+        '<div class="vendor-registers">'+
+          '<div class="vendor-registers-label">レジスタ／変数の種類</div>'+
+          '<div class="vendor-register-rows">'+
+            v.registers.map(function(r, idx){
+              return '<div class="vendor-register-row" data-reg-index="'+idx+'">'+
+                '<input type="text" data-rfield="label" value="'+esc(r.label)+'" placeholder="種類名（例：位置レジスタ）">'+
+                '<input type="text" data-rfield="placeholder" value="'+esc(r.placeholder)+'" placeholder="表記例（例：PR[ ]）">'+
+                '<button type="button" class="icon-btn js-register-delete" aria-label="削除"'+(v.registers.length<=1?' disabled':'')+'>✕</button>'+
+              '</div>';
+            }).join('')+
+          '</div>'+
+          '<button type="button" class="add-btn js-add-register" data-vendor-id="'+v.id+'">＋ 種類を追加</button>'+
+        '</div>'+
+        '<div class="vendor-categories">'+
+          '<div class="vendor-registers-label">命令カテゴリ</div>'+
+          '<div class="sidebar-hint" style="margin:0 0 10px;">命令の空欄は <code class="mono">{名前}</code> の形で書くと、配置時にその名前でラベル付き入力欄になります（例：<code class="mono">JUMP {ジャンプ先}</code>）。</div>'+
+          (v.categories||[]).map(function(cat, cidx){
+            var isMod = cat.kind==='modifier';
+            var otherBaseCats = (v.categories||[]).filter(function(c,i){ return i!==cidx && c.kind!=='modifier'; });
+            return '<div class="vendor-category" data-cat-index="'+cidx+'">'+
+              '<div class="vendor-category-head">'+
+                '<input type="text" class="vendor-name-input" data-catfield="name" value="'+esc(cat.name)+'" placeholder="カテゴリ名（例：入出力命令）">'+
+                '<select data-catfield="kind">'+
+                  '<option value="base"'+(!isMod?' selected':'')+'>通常</option>'+
+                  '<option value="modifier"'+(isMod?' selected':'')+'>付加命令</option>'+
+                '</select>'+
+                '<button type="button" class="icon-btn js-category-delete" aria-label="カテゴリを削除">✕</button>'+
+              '</div>'+
+              (isMod ?
+                '<div class="vendor-modifier-settings">'+
+                  '<label class="field"><span>取付位置</span><select data-catfield="attachPosition">'+
+                    '<option value="before"'+(cat.attachPosition==='before'?' selected':'')+'>ベース命令の前</option>'+
+                    '<option value="after"'+(cat.attachPosition!=='before'?' selected':'')+'>ベース命令の後</option>'+
+                  '</select></label>'+
+                  '<label class="modifier-applies-all"><input type="checkbox" data-catfield="appliesToAll"'+(cat.appliesToAll?' checked':'')+'> すべてのカテゴリに付けられる</label>'+
+                  (!cat.appliesToAll ?
+                    '<div class="modifier-applies-list">'+
+                      (otherBaseCats.length ? otherBaseCats.map(function(oc){
+                        var checked = (cat.appliesTo||[]).indexOf(oc.name)>-1;
+                        return '<label class="modifier-applies-item"><input type="checkbox" class="js-applies-toggle" data-target-cat="'+esc(oc.name)+'"'+(checked?' checked':'')+'> '+esc(oc.name)+'</label>';
+                      }).join('') : '<span class="sidebar-hint" style="margin:0;">対象にできる通常カテゴリがまだありません</span>')+
+                    '</div>' : '')+
+                '</div>' : '')+
+              '<div class="vendor-register-rows">'+
+                (cat.instructions||[]).map(function(ins, iidx){
+                  return '<div class="vendor-register-row" data-ins-index="'+iidx+'">'+
+                    '<input type="text" data-insfield="label" value="'+esc(ins.label)+'" placeholder="命令名（例：DOUT）">'+
+                    '<input type="text" data-insfield="value" value="'+esc(ins.value)+'" placeholder="表記例（例：DOUT {信号} {状態}）">'+
+                    '<button type="button" class="icon-btn js-category-instruction-delete" aria-label="削除">✕</button>'+
+                  '</div>';
+                }).join('')+
+              '</div>'+
+              '<button type="button" class="add-btn js-add-category-instruction" data-cat-index="'+cidx+'">＋ 命令を追加</button>'+
+            '</div>';
+          }).join('')+
+          '<button type="button" class="add-btn js-add-category">＋ カテゴリを追加</button>'+
+        '</div>'+
+      '</div>';
+  }
+  function renderVendorModal(){
+    ensureVendorModalSelection();
+    document.getElementById('vendorModalBody').innerHTML =
+      '<div class="vendor-settings-layout">'+
+        '<div class="vendor-nav">'+renderVendorNav()+'</div>'+
+        '<div class="vendor-detail">'+renderVendorDetail(getVendor(vendorModalSelectedId))+'</div>'+
+      '</div>';
+  }
+  function openVendorModal(){
+    vendorModalSelectedId = model.vendor;
+    renderVendorModal();
+    document.getElementById('vendorModalBackdrop').classList.add('open');
+    document.getElementById('vendorModal').classList.add('open');
+  }
+  function closeVendorModal(){
+    document.getElementById('vendorModalBackdrop').classList.remove('open');
+    document.getElementById('vendorModal').classList.remove('open');
+  }
+
+  /* ---------- 用途 (application) popover + settings modal ---------- */
+  function refreshAppsSelectLabel(){
+    var enabled = model.enabledApps || [];
+    var label = document.getElementById('appsSelectLabel');
+    if(!enabled.length){ label.textContent = '用途なし'; return; }
+    var names = enabled.map(function(id){ var a = getApp(id); return a ? a.name : null; }).filter(Boolean);
+    label.textContent = names.length ? names.join('・') : '用途なし';
+  }
+  function renderAppsPopover(){
+    var el = document.getElementById('appsPopover');
+    var enabled = model.enabledApps || [];
+    var html = appList.length ? appList.map(function(a){
+      var checked = enabled.indexOf(a.id)>-1;
+      return '<label class="apps-popover-item"><input type="checkbox" data-app-id="'+a.id+'"'+(checked?' checked':'')+'> '+esc(a.name)+'</label>';
+    }).join('') : '<div class="apps-popover-empty">まだ用途がありません</div>';
+    html += '<div class="apps-popover-footer"><button type="button" class="ghost-btn" id="appsEditLink">用途を編集…</button></div>';
+    el.innerHTML = html;
+  }
+  function openAppsPopover(){
+    renderAppsPopover();
+    var btn = document.getElementById('appsSelectBtn');
+    var popover = document.getElementById('appsPopover');
+    var r = btn.getBoundingClientRect();
+    popover.style.left = Math.round(r.left) + 'px';
+    popover.style.top = Math.round(r.bottom + 6) + 'px';
+    popover.classList.add('open');
+  }
+  function closeAppsPopover(){ document.getElementById('appsPopover').classList.remove('open'); }
+
+  function ifield(fieldName, val, placeholder){
+    return '<input type="text" data-insfield="'+fieldName+'" value="'+esc(val)+'" placeholder="'+esc(placeholder)+'">';
+  }
+  function renderAppsModal(){
+    var body = document.getElementById('appsModalBody');
+    body.innerHTML = appList.length ? appList.map(function(a){
+      return '<div class="vendor-card" data-app-id="'+a.id+'">'+
+        '<div class="vendor-card-head">'+
+          '<input type="text" class="vendor-name-input" data-afield="name" value="'+esc(a.name)+'" placeholder="用途名">'+
+          '<button type="button" class="icon-btn js-app-delete" aria-label="削除">✕</button>'+
+        '</div>'+
+        '<div class="vendor-registers">'+
+          '<div class="vendor-registers-label">命令の種類</div>'+
+          '<div class="vendor-register-rows">'+
+            a.instructions.map(function(ins, idx){
+              return '<div class="vendor-register-row" data-ins-index="'+idx+'">'+
+                ifield('label', ins.label, '命令名（例：アークオン）')+
+                ifield('value', ins.value, '表記例（例：ARC-ON）')+
+                '<button type="button" class="icon-btn js-instruction-delete" aria-label="削除">✕</button>'+
+              '</div>';
+            }).join('')+
+          '</div>'+
+          '<button type="button" class="add-btn js-add-instruction" data-app-id="'+a.id+'">＋ 命令を追加</button>'+
+        '</div>'+
+      '</div>';
+    }).join('') : '<div class="apps-popover-empty">まだ用途がありません。「＋ 用途を追加」から作成してください。</div>';
+  }
+  function openAppsModal(){
+    renderAppsModal();
+    document.getElementById('appsModalBackdrop').classList.add('open');
+    document.getElementById('appsModal').classList.add('open');
+  }
+  function closeAppsModal(){
+    document.getElementById('appsModalBackdrop').classList.remove('open');
+    document.getElementById('appsModal').classList.remove('open');
+  }
+
+  /* ---------- flowchart connections (manual arrows) ----------
+     Blocks stay in the structured list; connections are a flat list of
+     {id, from, to} edges layered on top with SVG, purely for jump/loop-back
+     style references that don't fit the normal top-to-bottom order. */
+  /* Routed as a right-angle bracket through the margin to the right of the
+     block column (never diagonally across block content): out the source's
+     right edge, straight down/up in the empty gutter, back in the target's
+     right edge. A gentle radius softens the two corners. */
+  function connectorPath(x1, y1, x2, y2, rail){
+    var r = 8;
+    var ry = Math.max(1, Math.min(r, Math.abs(y2-y1)/2));
+    var dir = y2>=y1 ? 1 : -1;
+    var rx1 = Math.max(1, Math.min(r, Math.abs(rail-x1)));
+    var rx2 = Math.max(1, Math.min(r, Math.abs(rail-x2)));
+    return 'M '+x1+','+y1+
+      ' L '+(rail-rx1)+','+y1+
+      ' Q '+rail+','+y1+' '+rail+','+(y1+ry*dir)+
+      ' L '+rail+','+(y2-ry*dir)+
+      ' Q '+rail+','+y2+' '+(rail-rx2)+','+y2+
+      ' L '+x2+','+y2;
+  }
+  function renderConnections(){
+    var layer = document.getElementById('connLayer');
+    var containerRect = document.getElementById('canvasInner').getBoundingClientRect();
+    layer.innerHTML = model.connections.map(function(c, idx){
+      var fromEl = document.querySelector('.connector-handle[data-id="'+c.from+'"]');
+      var toItem = document.querySelector('.block-item[data-id="'+c.to+'"]');
+      var toEl = toItem ? toItem.querySelector('.block-card') : null;
+      if(!fromEl || !toEl) return '';
+      var fr = fromEl.getBoundingClientRect();
+      var tr = toEl.getBoundingClientRect();
+      var x1 = fr.left + fr.width/2 - containerRect.left;
+      var y1 = fr.top + fr.height/2 - containerRect.top;
+      var x2 = tr.right - containerRect.left;
+      var y2 = tr.top + tr.height/2 - containerRect.top;
+      var rail = containerRect.width + 14 + (idx%3)*9;
+      var d = connectorPath(x1, y1, x2, y2, rail);
+      return '<path class="conn-hit" data-conn-id="'+c.id+'" d="'+d+'"></path>'+
+             '<path class="conn-line" data-conn-id="'+c.id+'" d="'+d+'" marker-end="url(#arrowhead)"></path>';
+    }).join('');
+  }
+
+  var connecting = null;
+  function startConnect(fromId){
+    connecting = { fromId:fromId };
+    document.addEventListener('pointermove', onConnectMove);
+    document.addEventListener('pointerup', onConnectEnd);
+    document.addEventListener('pointercancel', onConnectEnd);
+  }
+  function clearConnectTargets(){
+    Array.prototype.forEach.call(document.querySelectorAll('.block-item.connect-target'), function(el){
+      el.classList.remove('connect-target');
+    });
+  }
+  function onConnectMove(e){
+    if(!connecting) return;
+    e.preventDefault();
+    var containerRect = document.getElementById('canvasInner').getBoundingClientRect();
+    var fromEl = document.querySelector('.connector-handle[data-id="'+connecting.fromId+'"]');
+    if(!fromEl) return;
+    var fr = fromEl.getBoundingClientRect();
+    var x1 = fr.left+fr.width/2-containerRect.left, y1 = fr.top+fr.height/2-containerRect.top;
+    var x2 = e.clientX-containerRect.left, y2 = e.clientY-containerRect.top;
+    var temp = document.getElementById('tempConnLine');
+    if(!temp){
+      temp = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      temp.id = 'tempConnLine';
+      temp.setAttribute('class', 'conn-line conn-temp');
+      document.getElementById('connLayer').appendChild(temp);
+    }
+    var rail = Math.max(x1, x2) + 14;
+    temp.setAttribute('d', connectorPath(x1, y1, x2, y2, rail));
+    var under = document.elementFromPoint(e.clientX, e.clientY);
+    var targetItem = under ? under.closest('.block-item') : null;
+    clearConnectTargets();
+    if(targetItem && targetItem.dataset.id!==connecting.fromId) targetItem.classList.add('connect-target');
+  }
+  function onConnectEnd(e){
+    if(!connecting) return;
+    document.removeEventListener('pointermove', onConnectMove);
+    document.removeEventListener('pointerup', onConnectEnd);
+    document.removeEventListener('pointercancel', onConnectEnd);
+    var temp = document.getElementById('tempConnLine');
+    if(temp) temp.remove();
+    clearConnectTargets();
+    var under = document.elementFromPoint(e.clientX, e.clientY);
+    var targetItem = under ? under.closest('.block-item') : null;
+    if(targetItem && targetItem.dataset.id!==connecting.fromId){
+      var fromId = connecting.fromId, toId = targetItem.dataset.id;
+      var exists = model.connections.some(function(c){ return c.from===fromId && c.to===toId; });
+      if(!exists){
+        model.connections.push({id:newConnId(), from:fromId, to:toId});
+        renderConnections();
+        saveModel();
+      }
+    }
+    connecting = null;
+  }
+
+  /* ---------- drag & drop ----------
+     Pointer-events based (not the HTML5 DnD / DataTransfer API): the artifact
+     runs in a sandboxed iframe where native dragstart/dragover/drop is
+     unreliable. Pointer events are plain mouse/touch input and always work. */
+  function getIndicator(){
+    var el = document.getElementById('dropIndicator');
+    if(!el){ el = document.createElement('div'); el.id='dropIndicator'; el.className='drop-indicator'; }
+    return el;
+  }
+  function positionIndicator(listEl, clientY){
+    var indicator = getIndicator();
+    var items = Array.prototype.filter.call(listEl.children, function(c){ return c.classList.contains('block-item'); });
+    var before = null;
+    for(var i=0;i<items.length;i++){
+      var r = items[i].getBoundingClientRect();
+      if(clientY < r.top + r.height/2){ before = items[i]; break; }
+    }
+    if(before) listEl.insertBefore(indicator, before); else listEl.appendChild(indicator);
+  }
+  function removeIndicator(){ var el = document.getElementById('dropIndicator'); if(el && el.parentElement) el.parentElement.removeChild(el); }
+
+  var app = document.getElementById('app');
+  var drag = null;
+
+  function startDrag(e, kind, payload, label){
+    if(e.button !== undefined && e.button !== 0) return;
+    drag = { kind:kind, payload:payload, label:label, startX:e.clientX, startY:e.clientY, moved:false, ghost:null };
+    document.addEventListener('pointermove', onDragMove);
+    document.addEventListener('pointerup', onDragEnd);
+    document.addEventListener('pointercancel', onDragEnd);
+  }
+
+  function onDragMove(e){
+    if(!drag) return;
+    if(!drag.moved){
+      if(Math.abs(e.clientX-drag.startX) < 4 && Math.abs(e.clientY-drag.startY) < 4) return;
+      drag.moved = true;
+      drag.ghost = document.createElement('div');
+      drag.ghost.className = 'drag-ghost';
+      drag.ghost.textContent = drag.label;
+      document.body.appendChild(drag.ghost);
+      document.body.classList.add('is-dragging');
+    }
+    e.preventDefault();
+    drag.ghost.style.left = (e.clientX + 14) + 'px';
+    drag.ghost.style.top = (e.clientY + 10) + 'px';
+    drag.ghost.style.display = 'none';
+    var under = document.elementFromPoint(e.clientX, e.clientY);
+    drag.ghost.style.display = '';
+    var listEl = under ? under.closest('.block-list') : null;
+    if(listEl) positionIndicator(listEl, e.clientY);
+  }
+
+  function onDragEnd(){
+    if(!drag) return;
+    document.removeEventListener('pointermove', onDragMove);
+    document.removeEventListener('pointerup', onDragEnd);
+    document.removeEventListener('pointercancel', onDragEnd);
+    document.body.classList.remove('is-dragging');
+    if(drag.ghost && drag.ghost.parentElement) drag.ghost.parentElement.removeChild(drag.ghost);
+    var indicator = document.getElementById('dropIndicator');
+    if(drag.moved && indicator && indicator.parentElement){
+      var listEl = indicator.parentElement;
+      var listId = listEl.dataset.listId;
+      var children = Array.prototype.filter.call(listEl.children, function(c){ return c.classList.contains('block-item') || c===indicator; });
+      var insertIndex = children.indexOf(indicator);
+      removeIndicator();
+      var dropData = drag.kind==='palette' ? {kind:'palette', blockType:drag.payload} : {kind:'block', id:drag.payload};
+      moveOrInsert(dropData, listId, insertIndex);
+    } else {
+      removeIndicator();
+    }
+    drag = null;
+  }
+
+  /* ---------- palette reordering (separate from the block/palette drag
+     above, which drags a palette item's body INTO the canvas to create a
+     new block — this one drags the small ⋮⋮ handle to reorder the palette
+     itself). Only visible items can be reordered; a hidden type like
+     'special' (no 用途 enabled) just keeps its old relative spot. */
+  var paletteDrag = null;
+  function paletteIndicator(){
+    var el = document.getElementById('paletteDropIndicator');
+    if(!el){ el = document.createElement('div'); el.id='paletteDropIndicator'; el.className='drop-indicator'; }
+    return el;
+  }
+  function positionPaletteIndicator(clientY){
+    var container = document.getElementById('palette');
+    var indicator = paletteIndicator();
+    var items = Array.prototype.filter.call(container.children, function(c){ return c.classList.contains('palette-item'); });
+    var before = null;
+    for(var i=0;i<items.length;i++){
+      var r = items[i].getBoundingClientRect();
+      if(clientY < r.top + r.height/2){ before = items[i]; break; }
+    }
+    if(before) container.insertBefore(indicator, before); else container.appendChild(indicator);
+  }
+  function removePaletteIndicator(){ var el = document.getElementById('paletteDropIndicator'); if(el && el.parentElement) el.parentElement.removeChild(el); }
+
+  function startPaletteReorder(fromType){
+    paletteDrag = { fromType:fromType };
+    var item = document.querySelector('.palette-item[data-type="'+fromType+'"]');
+    if(item) item.classList.add('palette-dragging');
+    document.addEventListener('pointermove', onPaletteReorderMove);
+    document.addEventListener('pointerup', onPaletteReorderEnd);
+    document.addEventListener('pointercancel', onPaletteReorderEnd);
+  }
+  function onPaletteReorderMove(e){
+    if(!paletteDrag) return;
+    e.preventDefault();
+    positionPaletteIndicator(e.clientY);
+  }
+  function onPaletteReorderEnd(){
+    if(!paletteDrag) return;
+    document.removeEventListener('pointermove', onPaletteReorderMove);
+    document.removeEventListener('pointerup', onPaletteReorderEnd);
+    document.removeEventListener('pointercancel', onPaletteReorderEnd);
+    var draggedItem = document.querySelector('.palette-item[data-type="'+paletteDrag.fromType+'"]');
+    if(draggedItem) draggedItem.classList.remove('palette-dragging');
+    var container = document.getElementById('palette');
+    var indicator = document.getElementById('paletteDropIndicator');
+    if(indicator && indicator.parentElement===container){
+      var order = Array.prototype.filter.call(container.children, function(c){
+        return (c.classList.contains('palette-item') && c!==draggedItem) || c===indicator;
+      }).map(function(c){ return c===indicator ? paletteDrag.fromType : c.dataset.type; });
+      removePaletteIndicator();
+      var visibleSet = {};
+      order.forEach(function(t){ visibleSet[t] = true; });
+      var vi = 0;
+      paletteOrder = orderedTypes().map(function(t){
+        if(visibleSet[t]){ var next = order[vi]; vi++; return next; }
+        return t;
+      });
+      savePaletteOrder();
+      renderPalette();
+    } else {
+      removePaletteIndicator();
+    }
+    paletteDrag = null;
+  }
+
+  app.addEventListener('pointerdown', function(e){
+    var connHandle = e.target.closest ? e.target.closest('.connector-handle') : null;
+    if(connHandle){
+      e.preventDefault();
+      startConnect(connHandle.dataset.id);
+      return;
+    }
+    var paletteHandle = e.target.closest ? e.target.closest('.palette-drag-handle') : null;
+    if(paletteHandle){
+      e.preventDefault();
+      startPaletteReorder(paletteHandle.dataset.type);
+      return;
+    }
+    var handle = e.target.closest ? e.target.closest('.block-drag-handle') : null;
+    var paletteItem = e.target.closest ? e.target.closest('.palette-item') : null;
+    if(handle){
+      var item = handle.closest('.block-item');
+      e.preventDefault();
+      startDrag(e, 'block', item.dataset.id, TYPE_LABEL[item.dataset.type]);
+    } else if(paletteItem){
+      e.preventDefault();
+      startDrag(e, 'palette', paletteItem.dataset.type, TYPE_LABEL[paletteItem.dataset.type]);
+    }
+  });
+
+  /* ---------- clicks ---------- */
+  app.addEventListener('click', function(e){
+    var toggleBtn = e.target.closest ? e.target.closest('.js-toggle') : null;
+    if(toggleBtn){
+      var item = toggleBtn.closest('.block-item');
+      item.classList.toggle('is-expanded');
+      var found = findBlock(item.dataset.id);
+      if(found) found.block.collapsed = !item.classList.contains('is-expanded');
+      renderConnections();
+      scheduleSave();
+      return;
+    }
+    var dupBtn = e.target.closest ? e.target.closest('.js-duplicate') : null;
+    if(dupBtn){ duplicateBlock(dupBtn.dataset.id); return; }
+    var delBtn = e.target.closest ? e.target.closest('.js-delete') : null;
+    if(delBtn){ deleteBlock(delBtn.dataset.id); return; }
+    var addBtn = e.target.closest ? e.target.closest('.add-btn') : null;
+    if(addBtn){ openAddMenu(addBtn); return; }
+  });
+
+  /* #addMenu is rendered outside #app (so it can float above everything with
+     position:fixed), so clicks on it never bubble through #app's delegated
+     listener above — it needs its own listener. */
+  document.getElementById('addMenu').addEventListener('click', function(e){
+    var menuItem = e.target.closest ? e.target.closest('.add-menu-item') : null;
+    if(!menuItem) return;
+    var targetList = getListById(addMenuTarget);
+    if(targetList) targetList.push(createDefaultBlock(menuItem.dataset.type));
+    closeAddMenu(); render(); saveModel();
+  });
+  document.addEventListener('click', function(e){
+    var menu = document.getElementById('addMenu');
+    if(!menu.classList.contains('open')) return;
+    if(e.target.closest && (e.target.closest('#addMenu') || e.target.closest('.add-btn'))) return;
+    closeAddMenu();
+  });
+  document.addEventListener('click', function(e){
+    var popover = document.getElementById('appsPopover');
+    if(!popover.classList.contains('open')) return;
+    if(e.target.closest && (e.target.closest('#appsPopover') || e.target.closest('#appsSelectBtn'))) return;
+    closeAppsPopover();
+  });
+
+  /* ---------- inputs ---------- */
+  app.addEventListener('input', function(e){
+    var el = e.target.closest ? e.target.closest('[data-field]') : null;
+    if(!el) return;
+    var found = findBlock(el.dataset.id);
+    if(!found) return;
+    found.block.params[el.dataset.field] = el.value;
+    updatePreview(found.block);
+    scheduleSave();
+  });
+  app.addEventListener('change', function(e){
+    var el = e.target.closest ? e.target.closest('[data-field]') : null;
+    if(!el) return;
+    var found = findBlock(el.dataset.id);
+    if(!found) return;
+    found.block.params[el.dataset.field] = el.value;
+    updatePreview(found.block);
+    if(found.block.type==='jump' && el.dataset.field==='targetType'){
+      var targetInput = el.closest('.block-params').querySelector('[data-field="target"]');
+      if(targetInput) targetInput.setAttribute('list', el.value==='プログラム' ? 'programNameList' : 'labelNameList');
+    }
+    scheduleSave();
+  });
+
+  /* ---------- composable instruction block: value inputs (no reshape, live update) ---------- */
+  app.addEventListener('input', function(e){
+    var el = e.target.closest ? e.target.closest('[data-instr-role="baseValue"], [data-instr-role="modValue"]') : null;
+    if(!el) return;
+    var found = findBlock(el.dataset.id);
+    if(!found) return;
+    var p = found.block.params;
+    var name = el.dataset.placeholderName;
+    if(el.dataset.instrRole==='baseValue'){
+      if(!p.values) p.values = {};
+      p.values[name] = el.value;
+    } else {
+      var midx = parseInt(el.dataset.modIndex, 10);
+      if(p.modifiers && p.modifiers[midx]){
+        if(!p.modifiers[midx].values) p.modifiers[midx].values = {};
+        p.modifiers[midx].values[name] = el.value;
+      }
+    }
+    updatePreview(found.block);
+    scheduleSave();
+  });
+
+  /* ---------- composable instruction block: category/instruction pickers (reshape → full render) ---------- */
+  app.addEventListener('change', function(e){
+    var el = e.target.closest ? e.target.closest('[data-instr-role="baseCategory"], [data-instr-role="baseInstruction"], [data-instr-role="modCategory"], [data-instr-role="modInstruction"]') : null;
+    if(!el) return;
+    var found = findBlock(el.dataset.id);
+    if(!found) return;
+    var p = found.block.params;
+    switch(el.dataset.instrRole){
+      case 'baseCategory':
+        p.categoryName = el.value; p.instructionLabel = ''; p.values = {};
+        break;
+      case 'baseInstruction':
+        p.instructionLabel = el.value; p.values = {};
+        break;
+      case 'modCategory': {
+        var midx = parseInt(el.dataset.modIndex, 10);
+        if(p.modifiers[midx]){ p.modifiers[midx].categoryName = el.value; p.modifiers[midx].instructionLabel = ''; p.modifiers[midx].values = {}; }
+        break;
+      }
+      case 'modInstruction': {
+        var midx2 = parseInt(el.dataset.modIndex, 10);
+        if(p.modifiers[midx2]){ p.modifiers[midx2].instructionLabel = el.value; p.modifiers[midx2].values = {}; }
+        break;
+      }
+    }
+    render();
+    scheduleSave();
+  });
+
+  app.addEventListener('click', function(e){
+    var addModBtn = e.target.closest ? e.target.closest('[data-instr-role="addModifier"]') : null;
+    if(addModBtn){
+      var found = findBlock(addModBtn.dataset.id);
+      if(found){
+        found.block.params.modifiers = found.block.params.modifiers || [];
+        found.block.params.modifiers.push({categoryName:'', instructionLabel:'', values:{}});
+        render();
+        scheduleSave();
+      }
+      return;
+    }
+    var delModBtn = e.target.closest ? e.target.closest('[data-instr-role="deleteModifier"]') : null;
+    if(delModBtn){
+      var found2 = findBlock(delModBtn.dataset.id);
+      if(found2){
+        var midx3 = parseInt(delModBtn.dataset.modIndex, 10);
+        found2.block.params.modifiers.splice(midx3, 1);
+        render();
+        scheduleSave();
+      }
+      return;
+    }
+  });
+
+  document.getElementById('programNameInput').addEventListener('input', function(e){
+    model.programName = e.target.value;
+    var tabName = document.querySelector('.program-tab[data-program-id="'+model.id+'"] .program-tab-name');
+    if(tabName) tabName.textContent = e.target.value || '無題';
+    scheduleSave();
+  });
+
+  document.getElementById('programTabs').addEventListener('click', function(e){
+    var closeBtn = e.target.closest ? e.target.closest('.js-delete-program') : null;
+    if(closeBtn){ deleteProgram(closeBtn.dataset.programId); return; }
+    var addBtn = e.target.closest ? e.target.closest('.program-tab-add') : null;
+    if(addBtn){ addProgram(); return; }
+    var tab = e.target.closest ? e.target.closest('.program-tab') : null;
+    if(tab){ switchProgram(tab.dataset.programId); return; }
+  });
+
+  function downloadViaBrowser(filename, text, mime){
+    try{
+      var blob = new Blob([text], {type: mime || 'application/json'});
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+      return true;
+    }catch(err){ return false; }
+  }
+  document.getElementById('exportBtn').addEventListener('click', function(){
+    (async function(){
+      var jsonText = JSON.stringify(buildExportPayload(), null, 2);
+      var filename = exportFilename();
+      var downloads = (typeof claude !== 'undefined' && claude.use) ? await claude.use('downloads') : null;
+      if(downloads){
+        try{
+          await downloads.save({ filename: filename, data: jsonText });
+          showIoStatus('保存しました');
+        }catch(err){
+          if(err && err.code==='declined') return;
+          showIoStatus('保存に失敗しました', true);
+        }
+        return;
+      }
+      /* Not running inside the Claude viewer (e.g. this file was copied and
+         opened directly on an offline PC) — a plain browser download link
+         isn't sandboxed there, so fall back to it. */
+      var ok = downloadViaBrowser(filename, jsonText);
+      showIoStatus(ok ? '保存しました' : '保存に失敗しました', !ok);
+    })();
+  });
+
+  document.getElementById('importBtn').addEventListener('click', function(){
+    document.getElementById('importFileInput').click();
+  });
+  document.getElementById('importFileInput').addEventListener('change', function(e){
+    var file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if(!file) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      var payload;
+      try{ payload = JSON.parse(reader.result); }
+      catch(err){ showIoStatus('読み込みに失敗しました（不正なJSON）', true); return; }
+      var normalized = normalizeImportPayload(payload);
+      if(!normalized){
+        showIoStatus('ファイルの形式が正しくありません', true);
+        return;
+      }
+      var count = importBackup(normalized);
+      showIoStatus(count>0 ? count+'件のプログラムを読み込みました' : '読み込めるプログラムがありませんでした', count===0);
+    };
+    reader.onerror = function(){ showIoStatus('ファイルの読み込みに失敗しました', true); };
+    reader.readAsText(file);
+  });
+
+  function openCodegenModal(){
+    document.getElementById('codegenOutput').value = generateProgramText(model);
+    document.getElementById('codegenModalBackdrop').classList.add('open');
+    document.getElementById('codegenModal').classList.add('open');
+  }
+  function closeCodegenModal(){
+    document.getElementById('codegenModalBackdrop').classList.remove('open');
+    document.getElementById('codegenModal').classList.remove('open');
+  }
+  document.getElementById('codegenBtn').addEventListener('click', openCodegenModal);
+  document.getElementById('codegenModalClose').addEventListener('click', closeCodegenModal);
+  document.getElementById('codegenModalBackdrop').addEventListener('click', closeCodegenModal);
+  document.getElementById('codegenCopyBtn').addEventListener('click', function(){
+    var ta = document.getElementById('codegenOutput');
+    ta.select();
+    var done = function(){ showIoStatus('コピーしました'); };
+    var fail = function(){ showIoStatus('コピーに失敗しました', true); };
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(ta.value).then(done, function(){
+        try{ document.execCommand('copy'); done(); }catch(e){ fail(); }
+      });
+    } else {
+      try{ document.execCommand('copy'); done(); }catch(e){ fail(); }
+    }
+  });
+  document.getElementById('codegenDownloadBtn').addEventListener('click', function(){
+    (async function(){
+      var text = document.getElementById('codegenOutput').value;
+      var filename = (model.programName || 'program') + '_' + model.vendor + '.txt';
+      var downloads = (typeof claude !== 'undefined' && claude.use) ? await claude.use('downloads') : null;
+      if(downloads){
+        try{ await downloads.save({ filename: filename, data: text }); showIoStatus('保存しました'); }
+        catch(err){ if(err && err.code==='declined') return; showIoStatus('保存に失敗しました', true); }
+        return;
+      }
+      var ok = downloadViaBrowser(filename, text, 'text/plain');
+      showIoStatus(ok ? '保存しました' : '保存に失敗しました', !ok);
+    })();
+  });
+
+  document.getElementById('newProjectBtn').addEventListener('click', startNewProject);
+  document.getElementById('welcomeModalClose').addEventListener('click', closeWelcomeModal);
+  document.getElementById('welcomeBackdrop').addEventListener('click', closeWelcomeModal);
+  document.getElementById('welcomeVendorList').addEventListener('click', function(e){
+    var btn = e.target.closest ? e.target.closest('.welcome-vendor-btn') : null;
+    if(!btn) return;
+    finishWelcome(btn.dataset.vendorId);
+  });
+  document.getElementById('welcomeAddVendorBtn').addEventListener('click', function(){
+    closeWelcomeModal();
+    openVendorModal();
+  });
+
+  document.getElementById('ribbonTabs').addEventListener('click', function(e){
+    var btn = e.target.closest ? e.target.closest('.ribbon-tab') : null;
+    if(!btn) return;
+    document.querySelectorAll('.ribbon-tab').forEach(function(b){ b.classList.remove('is-active'); });
+    document.querySelectorAll('.ribbon-panel').forEach(function(p){ p.classList.remove('is-active'); });
+    btn.classList.add('is-active');
+    var panel = document.querySelector('.ribbon-panel[data-ribbon-panel="'+btn.dataset.ribbonTab+'"]');
+    if(panel) panel.classList.add('is-active');
+  });
+
+  document.getElementById('importProgramBtn').addEventListener('click', function(){
+    document.getElementById('importProgramFileInput').click();
+  });
+  document.getElementById('importProgramFileInput').addEventListener('change', function(e){
+    var file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if(!file) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      var vendor = getVendor(model.vendor);
+      var result = importProgramText(vendor, String(reader.result));
+      if(!result.blocks.length){
+        showIoStatus('取り込める行がありませんでした', true);
+        return;
+      }
+      var msg = result.recognizedCount + '行を認識';
+      if(result.rawCount) msg += '、' + result.rawCount + '行はテキストとして保持';
+      msg += '。現在のプログラム「' + (model.programName||'') + '」を置き換えます。よろしいですか？';
+      if(!confirm(msg)) return;
+      model.root = result.blocks;
+      model.connections = result.connections;
+      render();
+      saveModel();
+      showIoStatus(result.recognizedCount + '行を取り込みました' + (result.rawCount ? '（'+result.rawCount+'行はテキスト）' : ''));
+    };
+    reader.onerror = function(){ showIoStatus('ファイルの読み込みに失敗しました', true); };
+    reader.readAsText(file);
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', function(){
+    var fresh = sampleProgram(model.vendor);
+    model.programName = fresh.programName;
+    model.root = fresh.root;
+    model.connections = fresh.connections;
+    render();
+    renderProgramTabs();
+    saveModel();
+  });
+
+  document.getElementById('vendorSelect').addEventListener('change', function(e){
+    model.vendor = e.target.value;
+    render();
+    saveModel();
+  });
+
+  document.getElementById('vendorSettingsBtn').addEventListener('click', openVendorModal);
+  document.getElementById('vendorModalClose').addEventListener('click', closeVendorModal);
+  document.getElementById('vendorModalBackdrop').addEventListener('click', closeVendorModal);
+
+  document.getElementById('vendorModalBody').addEventListener('input', function(e){
+    var input = e.target.closest ? e.target.closest('input[data-vpath], input[data-vfield], input[data-rfield], input[data-catfield], input[data-insfield]') : null;
+    if(!input) return;
+    var card = input.closest('.vendor-card');
+    var v = getVendor(card.dataset.vendorId);
+    if(!v) return;
+    if(input.dataset.vfield==='name'){
+      v.name = input.value;
+      var navNameEl = document.querySelector('.vendor-nav-item[data-vendor-id="'+v.id+'"] .vendor-nav-name');
+      if(navNameEl) navNameEl.textContent = v.name;
+    } else if(input.dataset.rfield){
+      var row = input.closest('.vendor-register-row');
+      var idx = parseInt(row.dataset.regIndex, 10);
+      if(v.registers[idx]) v.registers[idx][input.dataset.rfield] = input.value;
+    } else if(input.dataset.catfield){
+      var catEl = input.closest('.vendor-category');
+      var cidx = parseInt(catEl.dataset.catIndex, 10);
+      if(v.categories[cidx]) v.categories[cidx][input.dataset.catfield] = input.value;
+    } else if(input.dataset.insfield){
+      var catEl2 = input.closest('.vendor-category');
+      var cidx2 = parseInt(catEl2.dataset.catIndex, 10);
+      var row2 = input.closest('.vendor-register-row');
+      var iidx = parseInt(row2.dataset.insIndex, 10);
+      if(v.categories[cidx2] && v.categories[cidx2].instructions[iidx]) v.categories[cidx2].instructions[iidx][input.dataset.insfield] = input.value;
+    } else {
+      var parts = input.dataset.vpath.split('.');
+      v[parts[0]][parts[1]] = input.value;
+    }
+    scheduleSaveVendors();
+    refreshVendorSelect();
+    render();
+  });
+
+  document.getElementById('vendorModalBody').addEventListener('change', function(e){
+    var kindSel = e.target.closest ? e.target.closest('select[data-catfield="kind"]') : null;
+    if(kindSel){
+      var card = kindSel.closest('.vendor-card');
+      var v = getVendor(card.dataset.vendorId);
+      var catEl = kindSel.closest('.vendor-category');
+      var cidx = parseInt(catEl.dataset.catIndex, 10);
+      var cat = v.categories[cidx];
+      if(cat){
+        cat.kind = kindSel.value;
+        if(cat.kind==='modifier'){
+          if(cat.attachPosition!=='before' && cat.attachPosition!=='after') cat.attachPosition = 'after';
+          if(typeof cat.appliesToAll!=='boolean') cat.appliesToAll = true;
+          if(!Array.isArray(cat.appliesTo)) cat.appliesTo = [];
+        }
+        saveVendors();
+        renderVendorModal();
+      }
+      return;
+    }
+    var posSel = e.target.closest ? e.target.closest('select[data-catfield="attachPosition"]') : null;
+    if(posSel){
+      var card2 = posSel.closest('.vendor-card');
+      var v2 = getVendor(card2.dataset.vendorId);
+      var catEl2 = posSel.closest('.vendor-category');
+      var cidx2 = parseInt(catEl2.dataset.catIndex, 10);
+      if(v2.categories[cidx2]) v2.categories[cidx2].attachPosition = posSel.value;
+      saveVendors();
+      return;
+    }
+    var allChk = e.target.closest ? e.target.closest('input[data-catfield="appliesToAll"]') : null;
+    if(allChk){
+      var card3 = allChk.closest('.vendor-card');
+      var v3 = getVendor(card3.dataset.vendorId);
+      var catEl3 = allChk.closest('.vendor-category');
+      var cidx3 = parseInt(catEl3.dataset.catIndex, 10);
+      if(v3.categories[cidx3]) v3.categories[cidx3].appliesToAll = allChk.checked;
+      saveVendors();
+      renderVendorModal();
+      return;
+    }
+    var appliesChk = e.target.closest ? e.target.closest('.js-applies-toggle') : null;
+    if(appliesChk){
+      var card4 = appliesChk.closest('.vendor-card');
+      var v4 = getVendor(card4.dataset.vendorId);
+      var catEl4 = appliesChk.closest('.vendor-category');
+      var cidx4 = parseInt(catEl4.dataset.catIndex, 10);
+      var cat4 = v4.categories[cidx4];
+      if(cat4){
+        if(!Array.isArray(cat4.appliesTo)) cat4.appliesTo = [];
+        var name = appliesChk.dataset.targetCat;
+        var idx = cat4.appliesTo.indexOf(name);
+        if(appliesChk.checked){ if(idx===-1) cat4.appliesTo.push(name); }
+        else if(idx>-1){ cat4.appliesTo.splice(idx,1); }
+        saveVendors();
+      }
+      return;
+    }
+  });
+
+  document.getElementById('vendorModalBody').addEventListener('click', function(e){
+    var delBtn = e.target.closest ? e.target.closest('.js-vendor-delete') : null;
+    if(delBtn){
+      if(vendorList.length<=1) return;
+      var id = delBtn.dataset.vendorId;
+      vendorList = vendorList.filter(function(v){ return v.id!==id; });
+      if(model.vendor===id){ model.vendor = vendorList[0].id; saveModel(); }
+      if(vendorModalSelectedId===id) vendorModalSelectedId = null;
+      saveVendors();
+      renderVendorModal();
+      refreshVendorSelect();
+      render();
+      return;
+    }
+    var navItem = e.target.closest ? e.target.closest('.vendor-nav-item') : null;
+    if(navItem){
+      vendorModalSelectedId = navItem.dataset.vendorId;
+      renderVendorModal();
+      return;
+    }
+    var regDelBtn = e.target.closest ? e.target.closest('.js-register-delete') : null;
+    if(regDelBtn){
+      var card2 = regDelBtn.closest('.vendor-card');
+      var v2 = getVendor(card2.dataset.vendorId);
+      var row = regDelBtn.closest('.vendor-register-row');
+      var idx2 = parseInt(row.dataset.regIndex, 10);
+      if(v2 && v2.registers.length>1){
+        v2.registers.splice(idx2, 1);
+        saveVendors();
+        renderVendorModal();
+        refreshVendorSelect();
+        render();
+      }
+      return;
+    }
+    var addRegBtn = e.target.closest ? e.target.closest('.js-add-register') : null;
+    if(addRegBtn){
+      var v3 = getVendor(addRegBtn.dataset.vendorId);
+      if(v3){
+        v3.registers.push({label:'新しい種類', placeholder:''});
+        saveVendors();
+        renderVendorModal();
+        refreshVendorSelect();
+      }
+      return;
+    }
+    var catDelBtn = e.target.closest ? e.target.closest('.js-category-delete') : null;
+    if(catDelBtn){
+      var card3 = catDelBtn.closest('.vendor-card');
+      var v4 = getVendor(card3.dataset.vendorId);
+      var catEl3 = catDelBtn.closest('.vendor-category');
+      var cidx3 = parseInt(catEl3.dataset.catIndex, 10);
+      if(v4){
+        v4.categories.splice(cidx3, 1);
+        saveVendors();
+        renderVendorModal();
+      }
+      return;
+    }
+    var addCatBtn = e.target.closest ? e.target.closest('.js-add-category') : null;
+    if(addCatBtn){
+      var card4 = addCatBtn.closest('.vendor-card');
+      var v5 = getVendor(card4.dataset.vendorId);
+      if(v5){
+        v5.categories.push({name:'新しいカテゴリ', kind:'base', instructions:[]});
+        saveVendors();
+        renderVendorModal();
+      }
+      return;
+    }
+    var insDelBtn2 = e.target.closest ? e.target.closest('.js-category-instruction-delete') : null;
+    if(insDelBtn2){
+      var card5 = insDelBtn2.closest('.vendor-card');
+      var v6 = getVendor(card5.dataset.vendorId);
+      var catEl4 = insDelBtn2.closest('.vendor-category');
+      var cidx4 = parseInt(catEl4.dataset.catIndex, 10);
+      var row3 = insDelBtn2.closest('.vendor-register-row');
+      var iidx2 = parseInt(row3.dataset.insIndex, 10);
+      if(v6 && v6.categories[cidx4]){
+        v6.categories[cidx4].instructions.splice(iidx2, 1);
+        saveVendors();
+        renderVendorModal();
+      }
+      return;
+    }
+    var addCatInsBtn = e.target.closest ? e.target.closest('.js-add-category-instruction') : null;
+    if(addCatInsBtn){
+      var card6 = addCatInsBtn.closest('.vendor-card');
+      var v7 = getVendor(card6.dataset.vendorId);
+      var cidx5 = parseInt(addCatInsBtn.dataset.catIndex, 10);
+      if(v7 && v7.categories[cidx5]){
+        v7.categories[cidx5].instructions.push({label:'新しい命令', value:''});
+        saveVendors();
+        renderVendorModal();
+      }
+      return;
+    }
+  });
+
+  document.getElementById('addVendorBtn').addEventListener('click', function(){
+    var newId2 = newVendorId();
+    vendorList.push({
+      id:newId2, name:'新しいメーカー',
+      keywords:{
+        motionTypes:'MOVE1, MOVE2', movePosition:'P1', moveSpeed:'',
+        hsOut:'OUT1', hsIn:'IN1', hsTimeout:'', waitDuration:'',
+        labelPlaceholder:'LBL1', jumpPrefix:'JMP ', subName:'Sub', callPrefix:'CALL ', taskPrefix:'RUN '
+      },
+      registers:[{label:'レジスタ', placeholder:'D1'}],
+      categories:[]
+    });
+    vendorModalSelectedId = newId2;
+    saveVendors();
+    renderVendorModal();
+    refreshVendorSelect();
+  });
+
+  document.getElementById('appsSelectBtn').addEventListener('click', function(){
+    var popover = document.getElementById('appsPopover');
+    if(popover.classList.contains('open')) closeAppsPopover(); else openAppsPopover();
+  });
+  document.getElementById('appsSettingsBtn').addEventListener('click', openAppsModal);
+  document.getElementById('appsModalClose').addEventListener('click', closeAppsModal);
+  document.getElementById('appsModalBackdrop').addEventListener('click', closeAppsModal);
+
+  document.getElementById('appsPopover').addEventListener('change', function(e){
+    var cb = e.target.closest ? e.target.closest('input[type="checkbox"][data-app-id]') : null;
+    if(!cb) return;
+    var id = cb.dataset.appId;
+    model.enabledApps = model.enabledApps || [];
+    if(cb.checked){ if(model.enabledApps.indexOf(id)===-1) model.enabledApps.push(id); }
+    else { model.enabledApps = model.enabledApps.filter(function(x){ return x!==id; }); }
+    refreshAppsSelectLabel();
+    renderPalette();
+    render();
+    saveModel();
+  });
+  document.getElementById('appsPopover').addEventListener('click', function(e){
+    var editLink = e.target.closest ? e.target.closest('#appsEditLink') : null;
+    if(!editLink) return;
+    closeAppsPopover();
+    openAppsModal();
+  });
+
+  document.getElementById('appsModalBody').addEventListener('input', function(e){
+    var input = e.target.closest ? e.target.closest('input[data-afield], input[data-insfield]') : null;
+    if(!input) return;
+    var card = input.closest('.vendor-card');
+    var app = getApp(card.dataset.appId);
+    if(!app) return;
+    if(input.dataset.afield==='name'){
+      app.name = input.value;
+    } else if(input.dataset.insfield){
+      var row = input.closest('.vendor-register-row');
+      var idx = parseInt(row.dataset.insIndex, 10);
+      if(app.instructions[idx]) app.instructions[idx][input.dataset.insfield] = input.value;
+    }
+    scheduleSaveApps();
+    refreshAppsSelectLabel();
+    renderPalette();
+    render();
+  });
+  document.getElementById('appsModalBody').addEventListener('click', function(e){
+    var delBtn = e.target.closest ? e.target.closest('.js-app-delete') : null;
+    if(delBtn){
+      var card = delBtn.closest('.vendor-card');
+      var id = card.dataset.appId;
+      appList = appList.filter(function(a){ return a.id!==id; });
+      state.programs.forEach(function(p){
+        if(Array.isArray(p.enabledApps)) p.enabledApps = p.enabledApps.filter(function(x){ return x!==id; });
+      });
+      saveApps(); saveState();
+      renderAppsModal();
+      refreshAppsSelectLabel();
+      renderPalette();
+      render();
+      return;
+    }
+    var insDelBtn = e.target.closest ? e.target.closest('.js-instruction-delete') : null;
+    if(insDelBtn){
+      var card2 = insDelBtn.closest('.vendor-card');
+      var app2 = getApp(card2.dataset.appId);
+      var row = insDelBtn.closest('.vendor-register-row');
+      var idx2 = parseInt(row.dataset.insIndex, 10);
+      if(app2){
+        app2.instructions.splice(idx2, 1);
+        saveApps();
+        renderAppsModal();
+        renderPalette();
+        render();
+      }
+      return;
+    }
+    var addInsBtn = e.target.closest ? e.target.closest('.js-add-instruction') : null;
+    if(addInsBtn){
+      var app3 = getApp(addInsBtn.dataset.appId);
+      if(app3){
+        app3.instructions.push({label:'新しい命令', value:''});
+        saveApps();
+        renderAppsModal();
+      }
+      return;
+    }
+  });
+  document.getElementById('addAppBtn').addEventListener('click', function(){
+    appList.push({ id:newAppId(), name:'新しい用途', instructions:[{label:'命令1', value:''}] });
+    saveApps();
+    renderAppsModal();
+  });
+
+  document.getElementById('connectionSvg').addEventListener('click', function(e){
+    var el = e.target.closest ? e.target.closest('[data-conn-id]') : null;
+    if(!el) return;
+    var connId = el.dataset.connId;
+    model.connections = model.connections.filter(function(c){ return c.id!==connId; });
+    renderConnections();
+    saveModel();
+  });
+  window.addEventListener('resize', renderConnections);
+  window.addEventListener('blur', function(){
+    if(connecting) onConnectEnd({clientX:-1, clientY:-1});
+    if(drag) onDragEnd();
+    if(paletteDrag) onPaletteReorderEnd();
+  });
+
+  document.addEventListener('keydown', function(e){
+    if(e.key==='Escape'){ closeAddMenu(); closeVendorModal(); closeAppsPopover(); closeAppsModal(); closeCodegenModal(); closeWelcomeModal(); }
+  });
+
+  renderPalette();
+  refreshVendorSelect();
+  refreshAppsSelectLabel();
+  renderProgramTabs();
+  render();
+  if(state.needsWelcome){ delete state.needsWelcome; openWelcomeModal(); }
+})();
+</script>
