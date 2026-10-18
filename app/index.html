@@ -1,5 +1,20 @@
+<!doctype html>
+<html lang="ja">
 <meta charset="utf-8">
-<title>シーケンスベンチ</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SequenNyar</title>
+<meta name="description" content="フロー図を組み立てて、ロボット（FANUC・安川）のプログラムの下書きを作ります。座標は現場で教示する前提です。">
+<meta name="theme-color" content="#14181D">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<!-- URLを貼った時のプレビュー（LINE・Teams・Slack など） -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="SequenNyar">
+<meta property="og:description" content="フロー図を組み立てて、ロボット（FANUC・安川）のプログラムの下書きを作ります。座標は現場で教示する前提です。">
+<meta property="og:url" content="https://sequennyar.endowz1975.workers.dev/">
+<meta property="og:image" content="https://sequennyar.endowz1975.workers.dev/icon-512.png">
+<meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
   :root{
@@ -56,6 +71,11 @@
     background:linear-gradient(135deg, var(--move), var(--subroutine));
   }
   .logo-word{ font-weight:700; font-size:15px; letter-spacing:-0.01em; white-space:nowrap; }
+  .logo-word .nyar{ color:var(--accent); }
+  /* このアプリについて */
+  .about-body h3{ font-size:13px; margin:0 0 4px; }
+  .about-body p{ font-size:12.5px; line-height:1.75; color:var(--text-dim); margin:0; }
+  .about-body a{ color:var(--accent); }
   .crumb-sep{ color:var(--text-faint); }
   .program-name-input{
     font:inherit; font-weight:600; font-size:14.5px; color:var(--text);
@@ -446,7 +466,7 @@
 <div class="app" id="app">
   <div class="header">
     <div class="logo-mark"></div>
-    <div class="logo-word">シーケンスベンチ</div>
+    <div class="logo-word">Sequen<span class="nyar">Nyar</span></div>
     <span class="crumb-sep">▸</span>
     <input class="program-name-input" id="programNameInput" type="text" value="">
     <div class="header-spacer"></div>
@@ -500,6 +520,11 @@
           <span class="ribbon-group-label">実機プログラムの取込み（下書き）</span>
           <button type="button" class="ghost-btn" id="importProgramBtn" title="実機からエクスポートしたプログラムを読み込み、現在のプログラムを置き換えます">ファイルを選択</button>
           <input type="file" id="importProgramFileInput" accept=".txt,.ls,.jbi,text/plain" style="display:none">
+        </div>
+        <div class="ribbon-sep"></div>
+        <div class="ribbon-group">
+          <span class="ribbon-group-label">情報</span>
+          <button type="button" class="ghost-btn" id="aboutBtn">このアプリについて</button>
         </div>
       </div>
       <div class="ribbon-panel" data-ribbon-panel="edit">
@@ -596,6 +621,29 @@
   <div class="vendor-modal-footer" style="display:flex;gap:8px;justify-content:flex-end;">
     <button type="button" class="ghost-btn" id="nekoTryBtn">試しにしゃべらせる</button>
     <button type="button" class="ghost-btn ribbon-btn-primary" id="nekoSaveBtn">保存</button>
+  </div>
+</div>
+<div class="modal-backdrop" id="aboutBackdrop"></div>
+<div class="vendor-modal" id="aboutModal">
+  <div class="vendor-modal-header">
+    <h2>SequenNyar について</h2>
+    <button type="button" class="icon-btn" id="aboutModalClose" aria-label="閉じる">✕</button>
+  </div>
+  <div class="vendor-modal-body about-body">
+    <div class="welcome-row"><img class="neko-img" alt="">
+      <p>フロー図を組み立てて、ロボット（FANUC・安川）のプログラムの<b>下書き</b>を作るアプリです。I/O・分岐・変数などの流れを先に作り、座標の教示は現場で行う前提です。現場で直したプログラムを読み込んで、フローに戻すこともできます。</p></div>
+    <div>
+      <h3>⚠ ご利用にあたって</h3>
+      <p>作られるのは<b>下書き</b>です。移動先の座標（P[ ]・P000 など）は教示前のままで、命令の書き方も機種・ソフトの版によって違うことがあります。実機に入れる前に内容を確認し、<b>低速（T1 など）・1行ずつの実行で、安全を確かめながら</b>試運転してください。<br>
+      本アプリは個人が開発したもので、作られたプログラムの正しさや安全について保証するものではありません。本アプリの利用によって生じた損害（ロボット・設備・ワークの破損、けが、データの消失などを含む）について、開発者は責任を負いません。ご自身の判断と責任でお使いください。<br>
+      入力したデータは、この端末のこのブラウザの中に保存されます。大事なデータは「ファイル」→「すべて保存」でファイルに保存してください。</p>
+    </div>
+    <div>
+      <h3>ライセンス</h3>
+      <p>MIT ライセンスのオープンソースです。著作権表示とライセンスの全文（<a href="LICENSE.txt" target="_blank" rel="noopener">LICENSE.txt</a>）を残せば、だれでも自由に使う・直す・配ることができます。「現状のまま」提供され、どんな保証もありません。<br>
+      Copyright (c) 2026 endowz1975<br>
+      文字は Google Fonts（IBM Plex Sans・IBM Plex Mono、SIL Open Font License）です。FANUC・安川電機は各社の商標または登録商標です。</p>
+    </div>
   </div>
 </div>
 <div class="modal-backdrop" id="welcomeBackdrop"></div>
@@ -1268,7 +1316,7 @@
   function exportFilename(){
     var d = new Date();
     var pad = function(n){ return String(n).length<2 ? '0'+n : ''+n; };
-    return 'シーケンスベンチ_全プログラム_' + d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate()) + '.json';
+    return 'SequenNyar_全プログラム_' + d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate()) + '.json';
   }
 
   function buildExportPayload(){
@@ -3174,4 +3222,29 @@
   applyShow();
   if(set.show)setTimeout(function(){talk();},800);
 })();
+
+// 「このアプリについて」の画面
+(function(){
+  const m=document.getElementById('aboutModal'),bd=document.getElementById('aboutBackdrop');
+  function open(){bd.classList.add('open');m.classList.add('open');}
+  function close(){bd.classList.remove('open');m.classList.remove('open');}
+  document.getElementById('aboutBtn').addEventListener('click',open);
+  document.getElementById('aboutModalClose').addEventListener('click',close);
+  bd.addEventListener('click',close);
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&m.classList.contains('open'))close();});
+})();
 </script>
+<script>
+// オフラインで使えるようにする（新しい版が届いたら確認して切り替える）
+if('serviceWorker' in navigator && location.protocol!=='file:' && !window.claude){
+  // 初めて開いた時（まだ前の版が無い時）は読み直さない。更新で切り替わった時だけ読み直す
+  let reloading=false;const hadCtl=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloading){reloading=true;location.reload();}});
+  navigator.serviceWorker.register('sw.js').then(reg=>{
+    const ask=(w)=>{if(w&&navigator.serviceWorker.controller&&confirm('アプリの新しいバージョンがあります。今すぐ更新しますか？'))w.postMessage('SKIP_WAITING');};
+    if(reg.waiting)ask(reg.waiting);
+    reg.addEventListener('updatefound',()=>{const w=reg.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed')ask(w);});});
+  }).catch(()=>{});
+}
+</script>
+</html>
