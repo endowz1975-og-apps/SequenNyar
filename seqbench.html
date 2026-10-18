@@ -265,6 +265,10 @@
     border-right:1.5px solid #1B2229; border-bottom:1.5px solid #1B2229; transform:rotate(45deg); }
   /* 猫：ようこそ画面 */
   .welcome-row{ display:flex; gap:16px; align-items:center; }
+  /* ようこそ画面の猫：吹き出しを頭の上に */
+  .welcome-neko{ position:relative; flex:none; padding-top:38px; text-align:center; }
+  .welcome-neko .neko-say{ position:absolute; top:0; left:50%; transform:translateX(-50%); margin:0; white-space:nowrap; animation:nekoHello .45s ease-out .2s both; }
+  @keyframes nekoHello{ from{ opacity:0; transform:translate(-50%,6px); } to{ opacity:1; transform:translate(-50%,0); } }
   .welcome-row img{ width:104px; height:auto; flex:none; pointer-events:none; user-select:none; filter:drop-shadow(0 4px 8px rgba(0,0,0,0.2)); }
   .sidebar-label{
     font-size:11px; font-weight:600; letter-spacing:0.08em; color:var(--text-faint);
@@ -601,7 +605,7 @@
     <button type="button" class="icon-btn" id="welcomeModalClose" aria-label="閉じる">✕</button>
   </div>
   <div class="vendor-modal-body">
-    <div class="welcome-row"><img class="neko-img" alt="">
+    <div class="welcome-row"><div class="welcome-neko"><div class="neko-say show">ようこそにゃ！</div><img class="neko-img" alt=""></div>
       <div class="sidebar-hint" style="margin:0;">今回の案件で使用するロボットメーカーを選択してください。以降、この案件内で追加するプログラムには自動で同じメーカーが引き継がれます。</div></div>
     <div class="welcome-vendor-list" id="welcomeVendorList"></div>
     <div style="text-align:center;margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
