@@ -588,6 +588,7 @@
   <div class="vendor-modal-body" id="vendorModalBody"></div>
   <div class="vendor-modal-footer">
     <button type="button" class="ghost-btn" id="addVendorBtn">＋ メーカーを追加</button>
+    <button type="button" class="ghost-btn" id="exportVendorsBtn" title="登録したメーカー設定をファイルに書き出します（T-PenNyar で読み込めます）">メーカー設定を書き出し</button>
   </div>
 </div>
 <div class="apps-popover" id="appsPopover"></div>
@@ -3011,6 +3012,14 @@
       }
       return;
     }
+  });
+
+  // 登録したメーカー設定をそのままファイルに書き出す（T-PenNyar の「SequenNyar のメーカー設定を読み込む」で使える）
+  document.getElementById('exportVendorsBtn').addEventListener('click', function(){
+    var d = new Date();
+    function pad2(n){ return (n<10?'0':'')+n; }
+    var name = 'SequenNyar_メーカー設定_' + d.getFullYear() + pad2(d.getMonth()+1) + pad2(d.getDate()) + '.json';
+    downloadViaBrowser(name, JSON.stringify(vendorList, null, 2), 'application/json');
   });
 
   document.getElementById('addVendorBtn').addEventListener('click', function(){
