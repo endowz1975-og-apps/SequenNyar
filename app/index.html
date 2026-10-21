@@ -493,7 +493,10 @@
         <div class="ribbon-sep"></div>
         <div class="ribbon-group">
           <span class="ribbon-group-label">生成</span>
-          <button type="button" class="ghost-btn ribbon-btn-primary" id="codegenBtn" title="このプログラムを下書きテキストに変換">コード生成</button>
+          <div class="ribbon-group-row">
+            <button type="button" class="ghost-btn ribbon-btn-primary" id="codegenBtn" title="このプログラムを下書きテキストに変換">コード生成</button>
+            <button type="button" class="ghost-btn" id="flowExportBtn" title="このプログラムを、メーカーに依存しない共通の命令列（JSON）で書き出します。T-PenNyar で、FANUC・安川・NACHI の形に直して表示できます">共通の命令列で書き出し</button>
+          </div>
         </div>
       </div>
       <div class="ribbon-panel" data-ribbon-panel="file">
@@ -2720,6 +2723,87 @@
     document.getElementById('codegenModal').classList.remove('open');
   }
   document.getElementById('codegenBtn').addEventListener('click', openCodegenModal);
+
+  /* ---------- 共通の命令列（tpn-flow/1）で書き出し ----------
+     メーカーに依存しない形でプログラムを書き出し、T-PenNyar で FANUC・安川・NACHI の形に直して表示するための取り決め。
+     ブロックの値はほとんど自由入力の文字列なので、数として読めるものだけを構造にして、読めないものは raw（そのまま1行）か
+     note にして残す（黙って捨てない）。 */
+  function flNum(s){ var m = String(s||'').match(/\d+(?:\.\d+)?/); return m ? parseFloat(m[0]) : null; }
+  function flState(s){ return /off/i.test(String(s||'')) ? 'off' : 'on'; }
+  function flLabel(s){ return String(s||'').trim().replace(/:$/, '').replace(/^\*/, '').replace(/^LBL\[(.*?)\]$/i, '$1'); }
+  function flSec(s){ var n = flNum(s); if(n===null) return null; return /ms\b/i.test(String(s)) ? n/1000 : n; }
+  function flMotion(t){
+    t = String(t||'').trim().toUpperCase();
+    if(/^(PTP|JOINT|JNT|MOVJ|J)$/.test(t)) return 'joint';
+    if(/^(LIN|LINEAR|MOVL|L)$/.test(t)) return 'linear';
+    if(/^(CIRC|ARC|MOVC|C)$/.test(t)) return 'circular';
+    return null;
+  }
+  function flSpeed(s){
+    s = String(s||'').trim(); if(!s) return null;
+    var m = s.match(/V([JR]?)\s*=\s*(\d+(?:\.\d+)?)/i);   // 安川の VJ=（%）・V=（mm/秒）
+    if(m) return { value: parseFloat(m[2]), unit: /J/i.test(m[1]) ? '%' : 'mm/s' };
+    m = s.match(/^(\d+(?:\.\d+)?)\s*(%|mm\/sec|mm\/s|cm\/min|msec|ms|sec|s|deg\/sec)?/i);
+    if(!m) return { text: s };
+    var u = (m[2]||'').toLowerCase(); if(u==='mm/sec') u = 'mm/s'; else if(u==='sec') u = 's'; else if(u==='msec') u = 'ms';
+    return { value: parseFloat(m[1]), unit: u };
+  }
+  function flStep(b, vendor, lookup, list){
+    var p = b.params||{};
+    function S(o){ if(p.note) o.note = o.note ? (p.note + ' / ' + o.note) : p.note; o.src = b.id; return o; }
+    switch(b.type){
+      case 'move': {
+        var mo = flMotion(p.motionType), o = { kind:'move', motion: mo || 'joint' };
+        var pn = flNum(p.position); if(pn!==null && pn>=1) o.pos = Math.floor(pn);
+        var sp = flSpeed(p.speed); if(sp) o.speed = sp;
+        if(!mo) o.note = '動作の種類「' + (p.motionType||'') + '」は読めないため、関節として扱いました';
+        return S(o);
+      }
+      case 'handshake': {
+        var a = { kind:'io_set', signal:{}, state: flState(p.outState), from:'handshake', src:b.id }, n1 = flNum(p.outSignal); if(n1!==null) a.signal.n = n1;
+        if(p.note) a.note = p.note;
+        var w = { kind:'io_wait', signal:{}, state: flState(p.inState), from:'handshake', src:b.id }, n2 = flNum(p.inSignal); if(n2!==null) w.signal.n = n2;
+        var t = flSec(p.timeout); if(t!==null) w.timeoutSec = t;
+        return [a, w];
+      }
+      case 'wait': { var sec = flSec(p.duration); return S({ kind:'wait_time', sec: sec===null ? 0 : sec }); }
+      case 'label': return S({ kind:'label', name: flLabel(p.name) });
+      case 'jump':
+        if(/ラベル/.test(p.targetType||'ラベル')) return S({ kind:'jump', to: flLabel(p.target) });
+        return S({ kind:'raw', text: (((vendor&&vendor.keywords&&vendor.keywords.jumpPrefix)||'JMP ') + (p.target||'')).trim() });
+      case 'subroutine': return S({ kind:'call', program: String(p.name||'').trim() });
+      case 'multitask': {
+        var start = (p.action||'').indexOf('開始')>-1 || /start/i.test(p.action||'');
+        return S({ kind:'raw', text: (start ? ((vendor&&vendor.keywords&&vendor.keywords.taskPrefix)||'RUN ') : 'STOP ') + (p.target||'') });
+      }
+      case 'calc': return S({ kind:'raw', text: ((p.target||'') + ' = ' + (p.expression||'')).trim() });
+      case 'raw': return S({ kind:'raw', text: p.text||'' });
+      case 'instruction': return S({ kind:'raw', text: composeInstructionLine(vendor, p) });
+      case 'special': {
+        var kind = p.kind||'', value = Object.prototype.hasOwnProperty.call(lookup, kind) ? lookup[kind] : kind;
+        return S({ kind:'raw', text: (value + ' ' + (p.target||'')).trim() });
+      }
+      case 'branch': return S({ kind:'if', cond: p.condition||'', then: list(b.yes), 'else': list(b.no) });
+      case 'loop': return S({ kind:'loop', cond: p.condition||'', body: list(b.body) });
+    }
+    return S({ kind:'comment', text:'未対応のブロック: ' + b.type });
+  }
+  function programToFlow(program){
+    var vendor = getVendor(program.vendor), lookup = cgBuildAppLookup(program);
+    function list(blocks){
+      var out = [];
+      (blocks||[]).forEach(function(b){ var r = flStep(b, vendor, lookup, list); if(Array.isArray(r)) out = out.concat(r); else if(r) out.push(r); });
+      return out;
+    }
+    return { format:'tpn-flow/1', name: program.programName || 'FLOW', source:{ app:'SequenNyar', vendorHint: program.vendor }, steps: list(program.root) };
+  }
+  document.getElementById('flowExportBtn').addEventListener('click', function(){
+    var flow = programToFlow(model);
+    var nm = String(flow.name||'program').replace(/[\\\/:*?"<>|]+/g, '_');
+    downloadViaBrowser('SequenNyar_' + nm + '.flow.json', JSON.stringify(flow, null, 2), 'application/json');
+    showIoStatus('共通の命令列で書き出しました（T-PenNyar の「フローを開く」で開けます）');
+  });
+
   document.getElementById('codegenModalClose').addEventListener('click', closeCodegenModal);
   document.getElementById('codegenModalBackdrop').addEventListener('click', closeCodegenModal);
   document.getElementById('codegenCopyBtn').addEventListener('click', function(){
