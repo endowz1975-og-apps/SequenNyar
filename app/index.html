@@ -673,6 +673,7 @@
   <div class="vendor-modal-body" id="askBody"></div>
   <div class="vendor-modal-footer ask-footer">
     <button type="button" class="ghost-btn" id="askCancel">キャンセル</button>
+    <button type="button" class="ghost-btn" id="askExtra" hidden></button>
     <button type="button" class="ghost-btn ribbon-btn-primary" id="askOk">OK</button>
   </div>
 </div>
@@ -1460,8 +1461,17 @@
     saveState();
   }
   function startNewProject(){
-    if(!confirm('現在開いているプログラムはすべて閉じられます。先に「すべて保存」でファイルに書き出しておきたい場合はキャンセルしてください。\n\n新規プロジェクトを開始しますか？')) return;
-    openWelcomeModal();
+    var n = state.programs.length;
+    var body =
+      '<div class="ask-neko"><img class="neko-img" alt=""><div class="neko-say">新しい案件にゃ？</div></div>' +
+      '<p class="ask-note">今開いている<b>' + n + 'つのプログラム</b>は、すべて閉じられます。</p>' +
+      '<p class="ask-note">あとで使うかもしれない時は、「保存してから始める」でファイルに書き出しておくと安心です（「ファイル」→「すべて保存」と同じ）。</p>';
+    // 目立つボタン（Enter）は安全な方＝保存してから
+    appConfirm({ title:'新規プロジェクト', body:body, okText:'保存してから始める', cancelText:'やめる', extraText:'保存せずに始める' }).then(function(ans){
+      if(!ans) return;
+      if(ans===true) document.getElementById('exportBtn').click();
+      openWelcomeModal();
+    });
   }
 
   /* ---------- code generation (draft) ----------
@@ -2746,7 +2756,7 @@
   });
 
   /* 確認の画面（ブラウザの confirm の代わり）。OK なら true、それ以外は false で終わる Promise を返す
-     opts: { title, body（HTML）, okText, cancelText } */
+     opts: { title, body（HTML）, okText, cancelText, extraText（3つ目のボタン。押すと 'extra'） } */
   var askResolve = null;
   function appConfirm(opts){
     if(askResolve) askResolve(false);   // 前の確認が残っていたら「いいえ」で閉じる
@@ -2754,6 +2764,9 @@
     document.getElementById('askBody').innerHTML = opts.body || '';
     document.getElementById('askOk').textContent = opts.okText || 'OK';
     document.getElementById('askCancel').textContent = opts.cancelText || 'キャンセル';
+    var extra = document.getElementById('askExtra');
+    extra.hidden = !opts.extraText;
+    extra.textContent = opts.extraText || '';
     document.querySelectorAll('#askBody .neko-img').forEach(function(img){
       var src = document.querySelector('.sidebar-neko .neko-img'); if(src) img.src = src.src;
     });
@@ -2769,6 +2782,7 @@
     if(r) r(answer);
   }
   document.getElementById('askOk').addEventListener('click', function(){ closeAsk(true); });
+  document.getElementById('askExtra').addEventListener('click', function(){ closeAsk('extra'); });
   document.getElementById('askCancel').addEventListener('click', function(){ closeAsk(false); });
   document.getElementById('askClose').addEventListener('click', function(){ closeAsk(false); });
   document.getElementById('askBackdrop').addEventListener('click', function(){ closeAsk(false); });
@@ -2776,6 +2790,7 @@
     if(!askResolve) return;
     if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); closeAsk(false); }
   }, true);
+  window.appConfirm = appConfirm;   // 末尾の更新の確認（別の script）からも使う
 
   function downloadViaBrowser(filename, text, mime){
     try{
@@ -3481,7 +3496,15 @@ if('serviceWorker' in navigator && location.protocol!=='file:' && !window.claude
   let reloading=false;const hadCtl=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloading){reloading=true;location.reload();}});
   navigator.serviceWorker.register('sw.js').then(reg=>{
-    const ask=(w)=>{if(w&&navigator.serviceWorker.controller&&confirm('アプリの新しいバージョンがあります。今すぐ更新しますか？'))w.postMessage('SKIP_WAITING');};
+    const ask=(w)=>{
+      if(!w||!navigator.serviceWorker.controller)return;
+      const body='<div class="ask-neko"><img class="neko-img" alt=""><div class="neko-say">新しいのが届いたにゃ！</div></div>'+
+        '<p class="ask-note">SequenNyar の新しいバージョンがあります。更新すると画面を読み直します（作業中のプログラムは自動で保存されています）。</p>'+
+        '<p class="ask-note">「あとで」を選んだ時は、次に開いた時にまたお知らせします。</p>';
+      (window.appConfirm?window.appConfirm({title:'アップデート',body,okText:'今すぐ更新',cancelText:'あとで'})
+        :Promise.resolve(confirm('アプリの新しいバージョンがあります。今すぐ更新しますか？')))
+        .then(ok=>{if(ok===true)w.postMessage('SKIP_WAITING');});
+    };
     if(reg.waiting)ask(reg.waiting);
     reg.addEventListener('updatefound',()=>{const w=reg.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed')ask(w);});});
   }).catch(()=>{});

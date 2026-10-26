@@ -1,5 +1,5 @@
 // SequenNyar：オフラインで使えるようにする。中身を変えたら VERSION を上げる
-const VERSION = 'sequennyar-v4';
+const VERSION = 'sequennyar-v5';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'LICENSE.txt'];
 
 self.addEventListener('install', (e) => {
