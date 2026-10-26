@@ -179,6 +179,19 @@
   /* vendor settings modal */
   .modal-backdrop{ position:fixed; inset:0; background:rgba(10,12,15,0.5); z-index:60; display:none; }
   .modal-backdrop.open{ display:block; }
+  /* 確認の画面：ほかの画面より手前に出す */
+  .ask-backdrop{ z-index:70; }
+  .vendor-modal.ask-modal{ z-index:71; width:min(500px,92vw); }
+  .ask-footer{ display:flex; gap:8px; justify-content:flex-end; }
+  .ask-facts{ display:grid; grid-template-columns:auto 1fr; gap:6px 14px; margin:0; font-size:12.5px; }
+  .ask-facts dt{ color:var(--text-faint); white-space:nowrap; }
+  .ask-facts dd{ margin:0; color:var(--text); word-break:break-all; }
+  .ask-note{ font-size:12px; line-height:1.7; color:var(--text-dim); margin:0; }
+  .ask-warn{ font-size:12px; line-height:1.7; color:var(--danger); margin:0; padding:8px 10px; border:1px solid var(--danger); border-radius:8px; }
+  .ask-neko{ display:flex; gap:12px; align-items:center; }
+  .ask-neko img{ width:64px; height:auto; flex:none; pointer-events:none; user-select:none; }
+  .ask-neko .neko-say{ opacity:1; transform:none; margin:0; }
+  .ask-neko .neko-say::after{ left:-6px; bottom:auto; top:50%; margin-top:-5px; border:none; border-left:1.5px solid #1B2229; border-bottom:1.5px solid #1B2229; }
   .vendor-modal{
     position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); z-index:61;
     width:min(640px,92vw); max-height:85vh; background:var(--surface); border:1px solid var(--border-strong);
@@ -648,6 +661,19 @@
       Copyright (c) 2026 endowz1975<br>
       文字は Google Fonts（IBM Plex Sans・IBM Plex Mono、SIL Open Font License）です。FANUC・安川電機は各社の商標または登録商標です。本アプリは各メーカーとは関係のない、個人が作ったツールです。</p>
     </div>
+  </div>
+</div>
+<!-- 確認の画面（ブラウザの confirm の代わり） -->
+<div class="modal-backdrop ask-backdrop" id="askBackdrop"></div>
+<div class="vendor-modal ask-modal" id="askModal" role="dialog" aria-modal="true" aria-labelledby="askTitle">
+  <div class="vendor-modal-header">
+    <h2 id="askTitle">確認</h2>
+    <button type="button" class="icon-btn" id="askClose" aria-label="閉じる">✕</button>
+  </div>
+  <div class="vendor-modal-body" id="askBody"></div>
+  <div class="vendor-modal-footer ask-footer">
+    <button type="button" class="ghost-btn" id="askCancel">キャンセル</button>
+    <button type="button" class="ghost-btn ribbon-btn-primary" id="askOk">OK</button>
   </div>
 </div>
 <div class="modal-backdrop" id="welcomeBackdrop"></div>
@@ -2719,6 +2745,38 @@
     if(tab){ switchProgram(tab.dataset.programId); return; }
   });
 
+  /* 確認の画面（ブラウザの confirm の代わり）。OK なら true、それ以外は false で終わる Promise を返す
+     opts: { title, body（HTML）, okText, cancelText } */
+  var askResolve = null;
+  function appConfirm(opts){
+    if(askResolve) askResolve(false);   // 前の確認が残っていたら「いいえ」で閉じる
+    document.getElementById('askTitle').textContent = opts.title || '確認';
+    document.getElementById('askBody').innerHTML = opts.body || '';
+    document.getElementById('askOk').textContent = opts.okText || 'OK';
+    document.getElementById('askCancel').textContent = opts.cancelText || 'キャンセル';
+    document.querySelectorAll('#askBody .neko-img').forEach(function(img){
+      var src = document.querySelector('.sidebar-neko .neko-img'); if(src) img.src = src.src;
+    });
+    document.getElementById('askBackdrop').classList.add('open');
+    document.getElementById('askModal').classList.add('open');
+    setTimeout(function(){ document.getElementById('askOk').focus(); }, 0);
+    return new Promise(function(resolve){ askResolve = resolve; });
+  }
+  function closeAsk(answer){
+    document.getElementById('askBackdrop').classList.remove('open');
+    document.getElementById('askModal').classList.remove('open');
+    var r = askResolve; askResolve = null;
+    if(r) r(answer);
+  }
+  document.getElementById('askOk').addEventListener('click', function(){ closeAsk(true); });
+  document.getElementById('askCancel').addEventListener('click', function(){ closeAsk(false); });
+  document.getElementById('askClose').addEventListener('click', function(){ closeAsk(false); });
+  document.getElementById('askBackdrop').addEventListener('click', function(){ closeAsk(false); });
+  document.addEventListener('keydown', function(e){
+    if(!askResolve) return;
+    if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); closeAsk(false); }
+  }, true);
+
   function downloadViaBrowser(filename, text, mime){
     try{
       var blob = new Blob([text], {type: mime || 'application/json'});
@@ -2945,24 +3003,31 @@
         showIoStatus('取り込める行がありませんでした', true);
         return;
       }
-      var msg = '';
-      if(result.fileKind){
-        msg += result.fileKind + (result.fileName ? '「' + result.fileName + '」' : '') + '（文字コード ' + decoded.enc + '）\n';
-        if(result.jpMode) msg += '日本語表示の命令（ｶｸｼﾞｸ・ｲﾁ など）は英語表記（J・P など）にして取り込みます。\n';
-        if(result.fileVendorId && result.fileVendorId !== model.vendor){
-          msg += '※今のメーカー設定は「' + (vendor ? vendor.name : model.vendor) + '」です。このファイルとメーカーが違います。\n';
-        }
-        msg += '\n';
+      var fileLabel = result.fileKind
+        ? result.fileKind + (result.fileName ? '「' + result.fileName + '」' : '')
+        : 'テキスト（' + file.name + '）';
+      var body =
+        '<div class="ask-neko"><img class="neko-img" alt=""><div class="neko-say">このファイルを取り込むにゃ？</div></div>' +
+        '<dl class="ask-facts">' +
+          '<dt>ファイル</dt><dd>' + esc(fileLabel) + '</dd>' +
+          '<dt>文字コード</dt><dd>' + esc(decoded.enc) + '</dd>' +
+          '<dt>読み取り</dt><dd>' + result.recognizedCount + '行を命令として認識' +
+            (result.rawCount ? '／' + result.rawCount + '行はテキストのまま' : '') + '</dd>' +
+          '<dt>置き換え先</dt><dd>今のプログラム「' + esc(model.programName||'') + '」</dd>' +
+        '</dl>';
+      if(result.jpMode) body += '<p class="ask-note">日本語表示の命令（ｶｸｼﾞｸ・ｲﾁ など）は、英語表記（J・P など）にして取り込みます。</p>';
+      if(result.fileVendorId && result.fileVendorId !== model.vendor){
+        body += '<p class="ask-warn">⚠ 今のメーカー設定は「' + esc(vendor ? vendor.name : model.vendor) + '」です。このファイルとメーカーが違います。</p>';
       }
-      msg += result.recognizedCount + '行を認識';
-      if(result.rawCount) msg += '、' + result.rawCount + '行はテキストとして保持';
-      msg += '。現在のプログラム「' + (model.programName||'') + '」を置き換えます。よろしいですか？';
-      if(!confirm(msg)) return;
-      model.root = result.blocks;
-      model.connections = result.connections;
-      render();
-      saveModel();
-      showIoStatus(result.recognizedCount + '行を取り込みました' + (result.rawCount ? '（'+result.rawCount+'行はテキスト）' : '') + '・文字コード ' + decoded.enc);
+      body += '<p class="ask-note">今のプログラムの中身は、このファイルの内容に置き換わります。</p>';
+      appConfirm({ title:'プログラムを取り込む', body:body, okText:'置き換えて取り込む', cancelText:'やめる' }).then(function(ok){
+        if(!ok) return;
+        model.root = result.blocks;
+        model.connections = result.connections;
+        render();
+        saveModel();
+        showIoStatus(result.recognizedCount + '行を取り込みました' + (result.rawCount ? '（'+result.rawCount+'行はテキスト）' : '') + '・文字コード ' + decoded.enc);
+      });
     };
     reader.onerror = function(){ showIoStatus('ファイルの読み込みに失敗しました', true); };
     reader.readAsArrayBuffer(file);
