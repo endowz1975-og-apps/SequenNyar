@@ -2857,6 +2857,12 @@
     if(panel) panel.classList.add('is-active');
   });
 
+  // 実機から出したファイルは Shift_JIS のことが多い。UTF-8 として正しく読めなければ Shift_JIS で読む
+  function decodeProgramBytes(buf){
+    var u8 = new Uint8Array(buf);
+    try{ return { text: new TextDecoder('utf-8', { fatal: true }).decode(u8), enc: 'UTF-8' }; }catch(e){}
+    return { text: new TextDecoder('shift_jis').decode(u8), enc: 'Shift_JIS' };
+  }
   document.getElementById('importProgramBtn').addEventListener('click', function(){
     document.getElementById('importProgramFileInput').click();
   });
@@ -2867,7 +2873,8 @@
     var reader = new FileReader();
     reader.onload = function(){
       var vendor = getVendor(model.vendor);
-      var result = importProgramText(vendor, String(reader.result));
+      var decoded = decodeProgramBytes(reader.result);
+      var result = importProgramText(vendor, decoded.text.replace(/^\uFEFF/, ''));
       if(!result.blocks.length){
         showIoStatus('取り込める行がありませんでした', true);
         return;
@@ -2880,10 +2887,10 @@
       model.connections = result.connections;
       render();
       saveModel();
-      showIoStatus(result.recognizedCount + '行を取り込みました' + (result.rawCount ? '（'+result.rawCount+'行はテキスト）' : ''));
+      showIoStatus(result.recognizedCount + '行を取り込みました' + (result.rawCount ? '（'+result.rawCount+'行はテキスト）' : '') + '・文字コード ' + decoded.enc);
     };
     reader.onerror = function(){ showIoStatus('ファイルの読み込みに失敗しました', true); };
-    reader.readAsText(file);
+    reader.readAsArrayBuffer(file);
   });
 
   document.getElementById('resetBtn').addEventListener('click', function(){
