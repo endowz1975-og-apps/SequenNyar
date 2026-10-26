@@ -1597,6 +1597,65 @@
      app's own draft tokens "PTP"/"LIN", Yaskawa "T=" vs. FANUC "TIMEOUT,"
      timeouts, etc.) since the text may be genuine controller syntax, not
      just our own generator's output. */
+  /* 実機から出したファイル（FANUC .LS／安川 .JBI）をそのまま読めるように、
+     見出し・行番号・行末の「;」を外して、本文の行だけにしてから読む。
+     FANUC の日本語表示（半角カナの命令）は、英語表記に直してから読む（T-PenNyar と同じ対応表）。 */
+  var IMP_FANUC_KANA = {
+    'ｼﾞｬﾝﾌﾟ':'JMP', 'ｼﾞｶﾝｷﾞﾚ':'TIMEOUT', 'ｲﾁｷﾞﾒ':'FINE', 'ﾅﾒﾗｶ':'CNT',
+    'ｶｸｼﾞｸ':'J', 'ﾁｮｸｾﾝ':'L', 'ｴﾝｺ':'C', 'ｲﾁﾚｼﾞ':'PR', 'ｲﾁ':'P',
+    'ﾗﾍﾞﾙ':'LBL', 'ﾖﾋﾞﾀﾞｼ':'CALL', 'ﾓｼ':'IF', 'ｼｭｳﾘｮｳ':'END', 'ｶﾂ':'AND',
+    'ｵﾝ':'ON', 'ｵﾌ':'OFF', 'ﾚｼﾞ':'R'
+  };
+  function impFanucKanaToEn(code){
+    // [1:ｱﾌﾟﾛｰﾁ] のような括弧の中のコメントは直さない
+    var keep = [];
+    var masked = code.replace(/\[[^\]:]*:[^\]]*\]/g, function(m){ keep.push(m); return '\u0000' + (keep.length-1) + '\u0000'; });
+    var changed = false;
+    masked = masked.replace(/[･-ﾟ]+/g, function(run){
+      if(Object.prototype.hasOwnProperty.call(IMP_FANUC_KANA, run)){ changed = true; return IMP_FANUC_KANA[run]; }
+      return run;
+    });
+    return { text: masked.replace(/\u0000(\d+)\u0000/g, function(m, n){ return keep[+n]; }), changed: changed };
+  }
+  function impUnwrapControllerFile(text){
+    var lines = text.replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n');
+    var first = '';
+    for(var k=0;k<lines.length;k++){ if(lines[k].trim()){ first = lines[k].trim(); break; } }
+    // FANUC .LS：/PROG … /MN の本文 … /POS /END
+    if(/^\/PROG\b/i.test(first)){
+      var name = (first.match(/^\/PROG\s+(\S+)/i) || [])[1] || '';
+      var out = [], inMain = false, jp = false;
+      lines.forEach(function(raw){
+        var t = raw.trim();
+        if(/^\/MN\b/i.test(t)){ inMain = true; return; }
+        if(/^\/(POS|END|ATTR|APPL|PROG)\b/i.test(t)){ inMain = false; return; }
+        if(!inMain || !t) return;
+        var m = raw.match(/^\s*(\d*)\s*:\s?(.*)$/);
+        var body = (m ? m[2] : raw).replace(/\s*;\s*$/, '').trim();   // 行末の「;」は命令の終わり（コメントではない）
+        if(m && !m[1] && out.length){ out[out.length-1] += ' ' + body; return; }   // 番号の無い行は前の行の続き
+        var conv = impFanucKanaToEn(body);
+        if(conv.changed) jp = true;
+        out.push(conv.text);
+      });
+      return { lines: out, kind: 'FANUC .LS', vendorId: 'fanuc', name: name, jp: jp };
+    }
+    // 安川 .JBI：/JOB //NAME … //INST ///… の後、NOP 〜 END が本文
+    if(/^\/JOB\b/i.test(first)){
+      var jname = '', jout = [], stage = 'head';
+      lines.forEach(function(raw){
+        var t = raw.trim();
+        var nm = t.match(/^\/\/NAME\s+(\S+)/i);
+        if(nm) jname = nm[1];
+        if(stage==='head'){ if(/^\/\/INST\b/i.test(t)) stage = 'inst'; return; }
+        if(stage==='inst'){ if(/^\/\/\//.test(t)) return; stage = 'body'; }
+        if(/^(NOP|END)$/i.test(t)) return;
+        jout.push(t);
+      });
+      return { lines: jout, kind: '安川 .JBI', vendorId: 'yaskawa', name: jname, jp: false };
+    }
+    // それ以外（このアプリの下書きなど）はそのまま
+    return { lines: lines, kind: '', vendorId: '', name: '', jp: false };
+  }
   function impSplitComment(line){
     for(var i=0;i<line.length;i++){
       if(line[i]===';' || line[i]==="'"){ return [line.slice(0,i).trim(), line.slice(i+1).trim()]; }
@@ -1604,16 +1663,21 @@
     return [line.trim(), ''];
   }
   function impLooksLikeLabel(code){
-    return /^\*\S+$/.test(code) || /^LBL(\[\d+\]|_\S+)?:?$/i.test(code);
+    return /^\*\S+$/.test(code) || /^LBL(\[\d+(:[^\]]*)?\]|_\S+)?:?$/i.test(code);
   }
-  function impLabelName(code){ return code.replace(/:$/, ''); }
+  // FANUC の LBL[1:名前] は、飛び先と合わせるため LBL[1] にする（名前はメモへ）
+  function impLabelName(code){ return code.replace(/:$/, '').replace(/^(LBL\[\d+):[^\]]*\]$/i, '$1]'); }
+  function impLabelComment(code){ var m = code.match(/^LBL\[\d+:([^\]]*)\]/i); return m ? m[1].trim() : ''; }
+  // 条件付きの飛び・呼び出し（JUMP *L IF … など）は分岐なので、テキストのまま残す
   function impMatchJump(code){
     var m = code.match(/^(?:JMP|JUMP)\s+(.+)$/i);
-    return m ? m[1].trim() : null;
+    if(!m || /\sIF\s/i.test(' ' + m[1] + ' ')) return null;
+    return m[1].trim();
   }
   function impMatchCall(code){
     var m = code.match(/^CALL\s+JOB\s*:\s*(.+)$/i) || code.match(/^CALL\s*:?\s*(.+)$/i);
-    return m ? m[1].trim() : null;
+    if(!m || /\sIF\s/i.test(' ' + m[1] + ' ')) return null;
+    return m[1].trim();
   }
   function impMatchTask(code){
     var m = code.match(/^(?:RUN|START)\s+(.+)$/i);
@@ -1665,7 +1729,8 @@
     return vendor.registers[0].label;
   }
   function importProgramText(vendor, text){
-    var lines = text.replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n');
+    var unwrapped = impUnwrapControllerFile(text);
+    var lines = unwrapped.lines;
     var labelNames = {};
     lines.forEach(function(line){
       var code = impSplitComment(line)[0];
@@ -1688,7 +1753,7 @@
         i++; continue;
       }
       if(impLooksLikeLabel(code)){
-        blocks.push(mkBlock('label', { name: impLabelName(code), note: note })); recognizedCount++; i++; continue;
+        blocks.push(mkBlock('label', { name: impLabelName(code), note: note || impLabelComment(code) })); recognizedCount++; i++; continue;
       }
       var jumpTarget = impMatchJump(code);
       if(jumpTarget !== null){
@@ -1749,7 +1814,8 @@
         connections.push({ id:newConnId(), from:b.id, to:labelBlockByName[b.params.target].id });
       }
     });
-    return { blocks:blocks, connections:connections, recognizedCount:recognizedCount, rawCount:rawCount };
+    return { blocks:blocks, connections:connections, recognizedCount:recognizedCount, rawCount:rawCount,
+             fileKind:unwrapped.kind, fileVendorId:unwrapped.vendorId, fileName:unwrapped.name, jpMode:unwrapped.jp };
   }
 
   /* ---------- preview text ---------- */
@@ -2879,7 +2945,16 @@
         showIoStatus('取り込める行がありませんでした', true);
         return;
       }
-      var msg = result.recognizedCount + '行を認識';
+      var msg = '';
+      if(result.fileKind){
+        msg += result.fileKind + (result.fileName ? '「' + result.fileName + '」' : '') + '（文字コード ' + decoded.enc + '）\n';
+        if(result.jpMode) msg += '日本語表示の命令（ｶｸｼﾞｸ・ｲﾁ など）は英語表記（J・P など）にして取り込みます。\n';
+        if(result.fileVendorId && result.fileVendorId !== model.vendor){
+          msg += '※今のメーカー設定は「' + (vendor ? vendor.name : model.vendor) + '」です。このファイルとメーカーが違います。\n';
+        }
+        msg += '\n';
+      }
+      msg += result.recognizedCount + '行を認識';
       if(result.rawCount) msg += '、' + result.rawCount + '行はテキストとして保持';
       msg += '。現在のプログラム「' + (model.programName||'') + '」を置き換えます。よろしいですか？';
       if(!confirm(msg)) return;
