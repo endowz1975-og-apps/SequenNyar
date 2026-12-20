@@ -508,7 +508,7 @@
           <span class="ribbon-group-label">生成</span>
           <div class="ribbon-group-row">
             <button type="button" class="ghost-btn ribbon-btn-primary" id="codegenBtn" title="このプログラムを下書きテキストに変換">コード生成</button>
-            <button type="button" class="ghost-btn" id="flowExportBtn" title="このプログラムを、メーカーに依存しない共通の命令列（JSON）で書き出します。T-PenNyar で、FANUC・安川・NACHI の形に直して表示できます">共通の命令列で書き出し</button>
+            <button type="button" class="ghost-btn" id="flowExportBtn" title="このプログラムを、メーカーに依存しない共通の命令列（T-PenNyar 用の .tpnyar）で書き出します。T-PenNyar で、FANUC・安川・NACHI の形に直して表示できます（ダブルクリックでも開けます）">共通の命令列で書き出し</button>
           </div>
         </div>
       </div>
@@ -523,7 +523,7 @@
           <div class="ribbon-group-row">
             <button type="button" class="ghost-btn" id="exportBtn" title="すべてのプログラム・メーカー設定・用途設定をまとめて1ファイルに保存">すべて保存</button>
             <button type="button" class="ghost-btn" id="importBtn">読み込み</button>
-            <input type="file" id="importFileInput" accept=".json,application/json" style="display:none">
+            <input type="file" id="importFileInput" style="display:none">
           </div>
         </div>
         <div class="ribbon-sep"></div>
@@ -710,6 +710,7 @@
   </div>
 </div>
 
+<script src="nyar.js"></script>
 <script>
 (function(){
   "use strict";
@@ -1347,7 +1348,7 @@
   function exportFilename(){
     var d = new Date();
     var pad = function(n){ return String(n).length<2 ? '0'+n : ''+n; };
-    return 'SequenNyar_全プログラム_' + d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate()) + '.json';
+    return 'SequenNyar_全プログラム_' + d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate());
   }
 
   function buildExportPayload(){
@@ -1366,6 +1367,9 @@
      still open correctly. Returns null if neither shape matches. */
   function normalizeImportPayload(payload){
     if(!payload) return null;
+    // メーカー設定だけのファイル（「メーカー設定を書き出す」の .sqnyar、以前の .json は配列）
+    if(payload.kind==='vendors' && Array.isArray(payload.vendors)) return { programs:[], vendors:payload.vendors, apps:[] };
+    if(Array.isArray(payload) && payload.length && payload.every(function(v){ return v && v.id && (v.keywords || v.categories); })) return { programs:[], vendors:payload, apps:[] };
     if(Array.isArray(payload.programs)){
       return { programs:payload.programs, vendors:payload.vendors||[], apps:payload.apps||[] };
     }
@@ -2810,7 +2814,9 @@
       var jsonText = JSON.stringify(buildExportPayload(), null, 2);
       var filename = exportFilename();
       var downloads = (typeof claude !== 'undefined' && claude.use) ? await claude.use('downloads') : null;
+      // claude.ai 上の版は保存できる拡張子が限られるので、以前の .json のまま
       if(downloads){
+        filename += '.json';
         try{
           await downloads.save({ filename: filename, data: jsonText });
           showIoStatus('保存しました');
@@ -2823,33 +2829,54 @@
       /* Not running inside the Claude viewer (e.g. this file was copied and
          opened directly on an offline PC) — a plain browser download link
          isn't sandboxed there, so fall back to it. */
-      var ok = downloadViaBrowser(filename, jsonText);
-      showIoStatus(ok ? '保存しました' : '保存に失敗しました', !ok);
+      try{
+        Nyar.save(filename + Nyar.ext(NYAR_APP), await Nyar.build(NYAR_APP, buildExportPayload()));
+        showIoStatus('保存しました');
+      }catch(err){ showIoStatus('保存に失敗しました', true); }
     })();
   });
 
   document.getElementById('importBtn').addEventListener('click', function(){
     document.getElementById('importFileInput').click();
   });
+  /* ファイル: Ore-Apps 共通の Nyar 形式（nyar.js）。「すべて保存」とメーカー設定は .sqnyar、
+     T-PenNyar に渡すフローは T-PenNyar の .tpnyar。以前の .json も読める */
+  var NYAR_APP = 'sequennyar';
+  document.getElementById('importFileInput').accept = Nyar.accept(NYAR_APP, '.json', 'application/json');
+  async function importFile(file){
+    var payload;
+    try{
+      var n = await Nyar.read(file, [NYAR_APP]);
+      payload = JSON.parse(n ? n.manifest : await file.text());
+    }catch(err){
+      if(Nyar.isOtherApp(err)) Nyar.showOtherApp(err);
+      else showIoStatus('読み込みに失敗しました（「' + file.name + '」は SequenNyar のファイルではありません）', true);
+      return;
+    }
+    // 以前の .flow.json（共通の命令列）は T-PenNyar で開くもの
+    if(payload && payload.format === 'tpn-flow/1'){ Nyar.showOtherApp({ app:'tpennyar', fileName:file.name }); return; }
+    var normalized = normalizeImportPayload(payload);
+    if(!normalized){
+      showIoStatus('ファイルの形式が正しくありません', true);
+      return;
+    }
+    var vendorsBefore = vendorList.length;
+    var count = importBackup(normalized);
+    var addedVendors = vendorList.length - vendorsBefore;
+    if(!normalized.programs.length){
+      showIoStatus(addedVendors>0 ? addedVendors+'件のメーカー設定を読み込みました' : '新しいメーカー設定はありませんでした（同じものは登録済み）', addedVendors===0);
+      return;
+    }
+    showIoStatus(count>0 ? count+'件のプログラムを読み込みました' : '読み込めるプログラムがありませんでした', count===0);
+  }
   document.getElementById('importFileInput').addEventListener('change', function(e){
     var file = e.target.files && e.target.files[0];
     e.target.value = '';
-    if(!file) return;
-    var reader = new FileReader();
-    reader.onload = function(){
-      var payload;
-      try{ payload = JSON.parse(reader.result); }
-      catch(err){ showIoStatus('読み込みに失敗しました（不正なJSON）', true); return; }
-      var normalized = normalizeImportPayload(payload);
-      if(!normalized){
-        showIoStatus('ファイルの形式が正しくありません', true);
-        return;
-      }
-      var count = importBackup(normalized);
-      showIoStatus(count>0 ? count+'件のプログラムを読み込みました' : '読み込めるプログラムがありませんでした', count===0);
-    };
-    reader.onerror = function(){ showIoStatus('ファイルの読み込みに失敗しました', true); };
-    reader.readAsText(file);
+    if(file) importFile(file);
+  });
+  // インストールしたアプリで .sqnyar をダブルクリックしたとき：「読み込み」と同じ（今のプログラムに足す）
+  if('launchQueue' in window) launchQueue.setConsumer(async function(p){
+    for(var i = 0; i < (p.files||[]).length; i++) await importFile(await p.files[i].getFile());
   });
 
   function openCodegenModal(){
@@ -2939,8 +2966,11 @@
   document.getElementById('flowExportBtn').addEventListener('click', function(){
     var flow = programToFlow(model);
     var nm = String(flow.name||'program').replace(/[\\\/:*?"<>|]+/g, '_');
-    downloadViaBrowser('SequenNyar_' + nm + '.flow.json', JSON.stringify(flow, null, 2), 'application/json');
-    showIoStatus('共通の命令列で書き出しました（T-PenNyar の「フローを開く」で開けます）');
+    // T-PenNyar で開くためのファイルなので、T-PenNyar の札（.tpnyar）で書き出す
+    Nyar.build('tpennyar', flow).then(function(b){
+      Nyar.save('SequenNyar_' + nm + '.flow' + Nyar.ext('tpennyar'), b);
+      showIoStatus('共通の命令列で書き出しました（T-PenNyar の「フローを開く」か、ダブルクリックで開けます）');
+    });
   });
 
   document.getElementById('codegenModalClose').addEventListener('click', closeCodegenModal);
@@ -3264,8 +3294,8 @@
   document.getElementById('exportVendorsBtn').addEventListener('click', function(){
     var d = new Date();
     function pad2(n){ return (n<10?'0':'')+n; }
-    var name = 'SequenNyar_メーカー設定_' + d.getFullYear() + pad2(d.getMonth()+1) + pad2(d.getDate()) + '.json';
-    downloadViaBrowser(name, JSON.stringify(vendorList, null, 2), 'application/json');
+    var name = 'SequenNyar_メーカー設定_' + d.getFullYear() + pad2(d.getMonth()+1) + pad2(d.getDate()) + Nyar.ext(NYAR_APP);
+    Nyar.build(NYAR_APP, { app:'SequenNyar', kind:'vendors', vendors: vendorList }).then(function(b){ Nyar.save(name, b); });
   });
 
   document.getElementById('addVendorBtn').addEventListener('click', function(){

@@ -11,13 +11,22 @@ FANUC/安川向けの下書きプログラムテキストを生成する。
 """
 
 import json
+import re
 import argparse
+import zipfile
 
 FANUC = "fanuc"
 YASKAWA = "yaskawa"
 
 
 def load_export(path):
+    # .sqnyar（Ore-Apps 共通の Nyar 形式＝ZIP）は、中の manifest.json を読む。以前の .json もそのまま読める
+    if zipfile.is_zipfile(path):
+        with zipfile.ZipFile(path) as z:
+            names = [n for n in z.namelist() if n == "manifest.json" or re.match(r"^[^/]+/manifest\.json$", n)]
+            if not names:
+                raise ValueError("manifest.json が見つかりません")
+            return json.loads(z.read(names[0]).decode("utf-8-sig"))
     with open(path, "r", encoding="utf-8") as f:
         return json.load(f)
 
@@ -219,7 +228,7 @@ def generate_program_text(data, program):
 
 def main():
     ap = argparse.ArgumentParser(description="seqbench export -> draft robot program text")
-    ap.add_argument("json_path")
+    ap.add_argument("json_path", help="SequenNyar_全プログラム.sqnyar or export .json")
     ap.add_argument("--program", default=None, help="programName to convert (default: first program)")
     ap.add_argument("--out", default=None, help="output file (default: stdout)")
     args = ap.parse_args()

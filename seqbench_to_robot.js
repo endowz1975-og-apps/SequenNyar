@@ -9,7 +9,8 @@
  * 実機の正式な構文体系と完全に一致しない場合があるため、現場での
  * 最終確認・調整を前提とする。
  *
- * 使い方: node seqbench_to_robot.js <export.json> [--program 名前] [--out 出力先.txt]
+ * 使い方: node seqbench_to_robot.js <SequenNyar_全プログラム.sqnyar|export.json> [--program 名前] [--out 出力先.txt]
+ * .sqnyar（Ore-Apps 共通の Nyar 形式＝ZIP）は、中の manifest.json を読む。以前の .json もそのまま読める。
  */
 
 const fs = require("fs");
@@ -17,8 +18,35 @@ const fs = require("fs");
 const FANUC = "fanuc";
 const YASKAWA = "yaskawa";
 
+// ZIP の中から name に合うファイルを取り出す（無圧縮・deflate のどちらも読む）
+function zipEntry(buf, test) {
+  const zlib = require("zlib");
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error("ZIP として読めません");
+  let p = buf.readUInt32LE(eocd + 16);
+  const count = buf.readUInt16LE(eocd + 10);
+  for (let k = 0; k < count; k++) {
+    const method = buf.readUInt16LE(p + 10), size = buf.readUInt32LE(p + 20);
+    const nlen = buf.readUInt16LE(p + 28), xlen = buf.readUInt16LE(p + 30), clen = buf.readUInt16LE(p + 32);
+    const local = buf.readUInt32LE(p + 42), name = buf.toString("utf-8", p + 46, p + 46 + nlen);
+    if (test(name)) {
+      const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+      const data = buf.subarray(start, start + size);
+      return method === 8 ? zlib.inflateRawSync(data) : data;
+    }
+    p += 46 + nlen + xlen + clen;
+  }
+  throw new Error("manifest.json が見つかりません");
+}
+
 function loadExport(path) {
-  return JSON.parse(fs.readFileSync(path, "utf-8"));
+  const buf = fs.readFileSync(path);
+  if (buf[0] === 0x50 && buf[1] === 0x4b) {   // .sqnyar（ZIP）
+    const text = zipEntry(buf, (n) => n === "manifest.json" || /^[^/]+\/manifest\.json$/.test(n)).toString("utf-8");
+    return JSON.parse(text.replace(/^\uFEFF/, ""));
+  }
+  return JSON.parse(buf.toString("utf-8"));
 }
 
 function buildAppLookup(data, enabledApps) {
@@ -197,7 +225,7 @@ function generateProgramText(data, program) {
 function main() {
   const args = process.argv.slice(2);
   if (!args.length) {
-    console.error("使い方: node seqbench_to_robot.js <export.json> [--program 名前] [--out 出力先.txt]");
+    console.error("使い方: node seqbench_to_robot.js <SequenNyar_全プログラム.sqnyar|export.json> [--program 名前] [--out 出力先.txt]");
     process.exit(1);
   }
   const jsonPath = args[0];
